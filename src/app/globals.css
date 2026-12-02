@@ -1,0 +1,848 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222.2 47.4% 11.2%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 47.4% 11.2%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 47.4% 11.2%;
+    --primary: 221.2 83.2% 45%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 42%;
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 214.3 31.8% 89%;
+    --input: 214.3 31.8% 89%;
+    --ring: 221.2 83.2% 45%;
+    --radius: 0.5rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+@keyframes ql-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0);
+  }
+}
+
+@keyframes ql-float-gentle {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0) rotate(1.5deg);
+  }
+}
+
+@keyframes ql-marquee-left {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes ql-marquee-right {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ql-beam-shoot {
+  0% {
+    transform: translate3d(-10%, -50%, 0) scaleX(0.2);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(210%, -50%, 0) scaleX(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes ql-boss-shake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(12px, -4px, 0) rotate(2deg);
+  }
+  45% {
+    transform: translate3d(-10px, 2px, 0) rotate(-2deg);
+  }
+  70% {
+    transform: translate3d(7px, -2px, 0) rotate(1deg);
+  }
+}
+
+@keyframes ql-hero-lunge {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  35% {
+    transform: translate3d(28px, -8px, 0) scale(1.06);
+  }
+}
+
+@keyframes ql-xp-pop {
+  0% {
+    transform: translate3d(0, 12px, 0) scale(0.85);
+    opacity: 0;
+  }
+  25% {
+    transform: translate3d(0, -6px, 0) scale(1.05);
+    opacity: 1;
+  }
+  80% {
+    transform: translate3d(0, -24px, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, -36px, 0) scale(0.96);
+    opacity: 0;
+  }
+}
+
+@keyframes ql-orb-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(18px, -22px, 0) scale(1.14);
+    opacity: 0.9;
+  }
+}
+
+@keyframes ql-impact-ring {
+  0% {
+    transform: translate3d(-50%, -50%, 0) scale(0.35);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(-50%, -50%, 0) scale(1.9);
+    opacity: 0;
+  }
+}
+
+@keyframes ql-stage-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes ql-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes ql-aura-pulse {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleX(1.12);
+    opacity: 0.78;
+  }
+}
+
+.ql-animate-float {
+  animation: ql-float 5.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ql-animate-float-delayed {
+  animation: ql-float-gentle 6.2s ease-in-out 1.1s infinite;
+  will-change: transform;
+}
+
+.ql-marquee-track-left {
+  display: flex;
+  width: max-content;
+  animation: ql-marquee-left 38s linear infinite;
+  will-change: transform;
+}
+
+.ql-marquee-track-left:hover {
+  animation-play-state: paused;
+}
+
+.ql-animate-beam {
+  animation: ql-beam-shoot 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ql-animate-impact-ring {
+  animation: ql-impact-ring 0.52s cubic-bezier(0.16, 1, 0.3, 1) 0.16s forwards;
+}
+
+.ql-animate-boss-hit {
+  animation: ql-boss-shake 0.48s ease-out 0.12s;
+}
+
+.ql-animate-hero-lunge {
+  animation: ql-hero-lunge 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ql-animate-xp-pop {
+  animation: ql-xp-pop 1.25s cubic-bezier(0.16, 1, 0.3, 1) 0.14s forwards;
+}
+
+.ql-animate-orb {
+  animation: ql-orb-drift 7s ease-in-out infinite;
+}
+
+.ql-animate-stage-enter {
+  animation: ql-stage-enter 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ql-animate-twinkle {
+  animation: ql-twinkle 3.8s ease-in-out infinite;
+}
+
+.ql-animate-aura {
+  animation: ql-aura-pulse 3.6s ease-in-out infinite;
+}
+
+.ql-reveal {
+  opacity: 0;
+  transform: translate3d(0, 26px, 0);
+  transition:
+    opacity 0.72s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
+    transform 0.72s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms);
+}
+
+.ql-reveal[data-visible="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ql-animate-float,
+  .ql-animate-float-delayed,
+  .ql-marquee-track-left,
+  .ql-animate-beam,
+  .ql-animate-impact-ring,
+  .ql-animate-boss-hit,
+  .ql-animate-hero-lunge,
+  .ql-animate-xp-pop,
+  .ql-animate-orb,
+  .ql-animate-stage-enter,
+  .ql-animate-twinkle,
+  .ql-animate-aura {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .ql-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* The assessment modal becomes a full battle console for boss encounters. */
+.quest-mentor-dialog--battle {
+  display: block !important;
+  width: min(1080px, calc(100vw - 28px)) !important;
+  max-width: none !important;
+  max-height: min(920px, calc(100dvh - 28px));
+  overflow-y: auto;
+  padding: 0 !important;
+  gap: 0 !important;
+  border: 1px solid #36514d !important;
+  border-radius: 22px !important;
+  background:
+    radial-gradient(ellipse at 85% 0%, rgb(74 112 92 / 15%), transparent 40%),
+    #0d1419 !important;
+  color: #f4f3e9 !important;
+  box-shadow: 0 28px 110px rgb(0 0 0 / 76%), 0 0 0 1px rgb(209 181 114 / 8%);
+}
+
+.quest-mentor-dialog--battle .quest-mentor-dialog__header {
+  position: relative;
+  padding: 19px 58px 17px 24px;
+  border-bottom: 1px solid rgb(207 193 143 / 15%);
+  background: linear-gradient(90deg, rgb(29 54 49 / 92%), rgb(20 32 34 / 72%));
+}
+
+.quest-mentor-dialog--battle .quest-mentor-dialog__title {
+  color: #f5d891;
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: 1.22rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.quest-mentor-dialog--battle .quest-mentor-dialog__description {
+  margin-top: 5px;
+  color: #9eb2a9;
+  font-size: 0.77rem;
+}
+
+.quest-mentor-dialog--battle > button:last-child {
+  top: 18px;
+  right: 20px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid rgb(214 226 209 / 17%);
+  border-radius: 9px;
+  background: rgb(255 255 255 / 5%);
+  color: #cad5ca;
+  opacity: 1;
+}
+
+.quest-mentor-dialog--battle > button:last-child:hover {
+  background: rgb(255 255 255 / 11%);
+  color: #fff;
+}
+
+.quest-battle-runner {
+  padding: 18px 24px 24px;
+  color: #e7ece6;
+}
+
+.quest-battle-runner__topline {
+  margin-bottom: 14px;
+}
+
+.quest-battle-runner__title {
+  color: #f5f3e9;
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.quest-battle-runner__meta {
+  margin-top: 5px;
+  color: #98aaa2;
+  font-size: 0.73rem;
+}
+
+.quest-battle-runner__meta span {
+  padding: 0 5px;
+  color: #647e73;
+}
+
+.quest-battle-runner__type {
+  border-color: rgb(215 190 129 / 35%) !important;
+  background: rgb(218 182 105 / 9%) !important;
+  color: #e6cb8e !important;
+}
+
+.quest-battle-runner__notice,
+.quest-battle-runner__error > div {
+  border-color: rgb(221 179 101 / 28%);
+  background: rgb(218 182 105 / 8%);
+  color: #eedcae;
+}
+
+.quest-battle-arena {
+  border: 1px solid #465c55 !important;
+  border-radius: 16px !important;
+  background: #111820 !important;
+  box-shadow: 0 14px 38px rgb(0 0 0 / 30%), inset 0 1px rgb(255 255 255 / 4%);
+}
+
+.quest-battle-arena__hud {
+  position: relative;
+  z-index: 2;
+  gap: 20px;
+  padding: 14px 20px !important;
+  border-color: rgb(211 222 207 / 11%) !important;
+  background: linear-gradient(180deg, #18231f, #11191b) !important;
+}
+
+.quest-battle-arena__hud > div {
+  gap: 12px;
+}
+
+.quest-battle-arena__hud > div:first-child > div:first-child,
+.quest-battle-arena__hud > div:last-child > div:last-child {
+  width: 52px;
+  height: 52px;
+  border-color: #4c6158;
+  border-radius: 12px;
+  background: #202e2a;
+}
+
+.quest-battle-arena__hud > div:first-child > div:nth-child(2) > div:first-child > span:first-child,
+.quest-battle-arena__hud > div:last-child > div:first-child > div:first-child > span:last-child {
+  color: #e8ebdf;
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.quest-battle-arena__hud [role="progressbar"] {
+  height: 10px;
+  border: 1px solid rgb(255 255 255 / 9%);
+  background: #27312e;
+}
+
+.quest-battle-arena__hud [role="progressbar"] > div {
+  border-radius: inherit;
+  box-shadow: 0 0 12px currentColor;
+}
+
+.quest-battle-arena__hud > div:first-child [role="progressbar"] > div {
+  background: linear-gradient(90deg, #51c58d, #b9e177) !important;
+  color: rgb(105 226 154 / 54%);
+}
+
+.quest-battle-arena__hud > div:last-child [role="progressbar"] > div {
+  background: linear-gradient(90deg, #cf674f, #f1b967) !important;
+  color: rgb(223 111 77 / 55%);
+}
+
+.quest-battle-arena__stage {
+  height: clamp(280px, 36vw, 360px) !important;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 51% 78%, rgb(196 143 83 / 20%), transparent 42%),
+    linear-gradient(180deg, #19283a 0%, #4d4653 62%, #252b37 100%) !important;
+}
+
+.quest-battle-arena__stage::after {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  content: "";
+  inset: 0;
+  background: linear-gradient(90deg, rgb(7 10 14 / 25%), transparent 18% 82%, rgb(7 10 14 / 22%)),
+    linear-gradient(0deg, rgb(7 10 14 / 12%), transparent 40%);
+}
+
+.quest-battle-arena__canvas canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  image-rendering: pixelated;
+}
+
+.quest-battle-arena__fallback {
+  z-index: 1;
+  padding: 12px 7% 25px !important;
+  background:
+    radial-gradient(circle at 78% 24%, rgb(250 212 145 / 76%) 0 17px, rgb(250 212 145 / 15%) 18px 34px, transparent 35px),
+    linear-gradient(145deg, transparent 48%, rgb(46 57 71 / 90%) 48.3% 62%, transparent 62.3%),
+    linear-gradient(35deg, transparent 49%, rgb(33 47 60 / 92%) 49.3% 66%, transparent 66.3%),
+    linear-gradient(180deg, #1c2b3b 0%, #51475a 62%, #26303c 100%) !important;
+}
+
+.quest-battle-arena__fallback::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 24%;
+  border-top: 5px solid #9d7659;
+  background: repeating-linear-gradient(90deg, transparent 0 49px, rgb(218 204 176 / 13%) 50px),
+    repeating-linear-gradient(0deg, #373747 0 17px, #414152 18px 19px);
+  content: "";
+}
+
+.quest-battle-arena__fallback > * {
+  z-index: 1;
+}
+
+.quest-battle-arena__fallback img {
+  filter: drop-shadow(0 15px 10px rgb(0 0 0 / 48%));
+}
+
+.quest-battle-arena__fallback > div:nth-child(2) {
+  align-self: center;
+  margin: 0;
+  padding: 6px 11px;
+  border: 1px solid rgb(255 230 173 / 30%);
+  border-radius: 999px;
+  background: rgb(15 24 29 / 72%);
+  color: #f2d590;
+}
+
+.quest-battle-arena__stage > div:last-child button {
+  border: 1px solid rgb(236 220 182 / 23%);
+  background: rgb(12 18 22 / 74%);
+  color: #cbd5ca;
+  backdrop-filter: blur(8px);
+}
+
+.quest-battle-runner__question {
+  margin-top: 14px;
+  padding: 19px 20px 17px !important;
+  border: 1px solid #354941 !important;
+  border-radius: 15px !important;
+  background:
+    radial-gradient(ellipse at 0 0, rgb(98 139 112 / 10%), transparent 55%),
+    #151d1e !important;
+}
+
+.quest-battle-runner__prompt {
+  max-width: 850px;
+  padding: 0 8px !important;
+  color: #f5f2e8;
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: clamp(1rem, 2vw, 1.32rem) !important;
+  font-weight: 800 !important;
+  line-height: 1.4;
+}
+
+.quest-battle-runner__instructions {
+  color: #9fb0a7;
+}
+
+.quest-battle-runner__options {
+  gap: 9px !important;
+  margin-top: 13px;
+}
+
+.quest-battle-runner__option {
+  position: relative;
+  min-height: 57px;
+  padding: 10px 13px !important;
+  border: 1px solid #3a4a45 !important;
+  border-radius: 12px !important;
+  background: #1c2727 !important;
+  color: #e8eee8 !important;
+  transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+.quest-battle-runner__option:hover {
+  transform: translateY(-1px);
+  border-color: #87a781 !important;
+  background: #25332f !important;
+}
+
+.quest-battle-runner__option.is-selected {
+  border-color: #e7bf70 !important;
+  background: linear-gradient(100deg, rgb(151 117 55 / 23%), rgb(75 74 46 / 18%)) !important;
+  box-shadow: inset 0 0 0 1px rgb(235 200 122 / 17%), 0 0 22px rgb(204 168 91 / 8%);
+}
+
+.quest-battle-runner__option:focus-within {
+  outline: 2px solid #f1d58f;
+  outline-offset: 3px;
+}
+
+.quest-battle-runner__option-key {
+  display: grid;
+  width: 31px;
+  height: 31px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #485b50;
+  border-radius: 9px;
+  background: #17201e;
+  color: #a8bbae;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.quest-battle-runner__option.is-selected .quest-battle-runner__option-key {
+  border-color: #d0aa60;
+  background: #77623c;
+  color: #fff2ca;
+}
+
+.quest-battle-runner__option-text {
+  flex: 1;
+  line-height: 1.4;
+}
+
+.quest-battle-runner__option-indicator {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+  border: 1px solid #6b7a70;
+  border-radius: 50%;
+}
+
+.quest-battle-runner__option.is-selected .quest-battle-runner__option-indicator {
+  border: 4px solid #e5c276;
+  background: #28302b;
+}
+
+.quest-battle-runner__actions {
+  margin-top: 5px;
+}
+
+.quest-battle-runner__hint {
+  color: #84968c;
+  font-size: 0.72rem;
+}
+
+.quest-battle-runner__attack,
+.quest-battle-runner__advance {
+  min-height: 43px;
+  padding: 0 19px !important;
+  border: 1px solid #f0ce83 !important;
+  border-radius: 11px !important;
+  background: linear-gradient(180deg, #edcc83, #c89b4e) !important;
+  color: #241f16 !important;
+  box-shadow: 0 5px 18px rgb(194 151 72 / 20%), inset 0 1px rgb(255 255 255 / 50%);
+  font-weight: 800 !important;
+  transition: filter 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+.quest-battle-runner__attack:hover:not(:disabled),
+.quest-battle-runner__advance:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+  box-shadow: 0 8px 23px rgb(194 151 72 / 28%), inset 0 1px rgb(255 255 255 / 60%);
+}
+
+.quest-battle-runner__attack:disabled {
+  border-color: #626151 !important;
+  background: #464a3c !important;
+  color: #a6a58e !important;
+  box-shadow: none;
+  opacity: 0.72;
+}
+
+.quest-battle-runner__outcome {
+  border-radius: 14px !important;
+  background: #192320 !important;
+  color: #edf4e9;
+  animation: ql-battle-outcome 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.quest-battle-runner__outcome.is-correct {
+  border-color: rgb(115 207 147 / 48%) !important;
+  box-shadow: inset 3px 0 #6bc98b;
+}
+
+.quest-battle-runner__outcome.is-incorrect {
+  border-color: rgb(229 137 104 / 45%) !important;
+  box-shadow: inset 3px 0 #e58b68;
+}
+
+.quest-battle-runner__outcome-title {
+  color: #f5d891;
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: 1rem;
+}
+
+.quest-battle-runner__explanation {
+  color: #b0bdb3;
+  line-height: 1.6;
+}
+
+.quest-battle-runner__advance {
+  min-height: 38px;
+}
+
+.quest-battle-results {
+  padding: 22px 24px 24px;
+  color: #e7ece6;
+}
+
+.quest-battle-results__summary {
+  position: relative;
+  overflow: hidden;
+  padding: 21px !important;
+  border-color: #46564b !important;
+  border-radius: 16px !important;
+  background: linear-gradient(135deg, #1b2b25, #131c1d 74%) !important;
+}
+
+.quest-battle-results.is-victory .quest-battle-results__summary {
+  border-color: rgb(226 191 111 / 58%) !important;
+  box-shadow: inset 0 0 36px rgb(224 187 104 / 8%), 0 12px 34px rgb(0 0 0 / 20%);
+  animation: ql-victory-glow 2.8s ease-in-out infinite;
+}
+
+.quest-battle-results__summary h3 {
+  color: #f4e4b6;
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.quest-battle-results__badge {
+  border-color: rgb(180 205 160 / 30%) !important;
+  background: rgb(95 144 92 / 17%) !important;
+  color: #c2e6a8 !important;
+}
+
+.quest-battle-results.is-defeat .quest-battle-results__badge {
+  border-color: rgb(229 137 104 / 38%) !important;
+  background: rgb(178 87 65 / 16%) !important;
+  color: #f3b09a !important;
+}
+
+.quest-battle-results__score {
+  color: #f1d18d;
+  font-size: 0.93rem;
+}
+
+.quest-battle-results__meta {
+  color: #9eafa4 !important;
+  line-height: 1.6;
+}
+
+.quest-battle-results__xp {
+  border-color: rgb(237 198 112 / 40%) !important;
+  background: rgb(213 168 76 / 14%) !important;
+  color: #f3d88f !important;
+}
+
+.quest-battle-results__list {
+  max-height: 260px !important;
+  scrollbar-color: #607867 #1a2422;
+}
+
+.quest-battle-results__item {
+  padding: 13px 15px !important;
+  border-color: #34433e !important;
+  border-radius: 11px !important;
+  background: #182120 !important;
+}
+
+.quest-battle-results__item.is-correct {
+  border-left: 3px solid #78be81 !important;
+}
+
+.quest-battle-results__item.is-incorrect {
+  border-left: 3px solid #c87961 !important;
+}
+
+.quest-battle-results__item p:first-child {
+  color: #e8eee6;
+  line-height: 1.5;
+}
+
+.quest-battle-results__item p:not(:first-child) {
+  color: #9daea4 !important;
+  line-height: 1.55;
+}
+
+.quest-battle-results__record {
+  border-color: #47574e !important;
+  background: #1a2422 !important;
+  color: #dce5db !important;
+}
+
+.quest-battle-results__record:hover {
+  background: #24322c !important;
+}
+
+@keyframes ql-victory-glow {
+  0%, 100% { box-shadow: inset 0 0 28px rgb(224 187 104 / 6%), 0 12px 34px rgb(0 0 0 / 20%); }
+  50% { box-shadow: inset 0 0 48px rgb(224 187 104 / 13%), 0 12px 38px rgb(187 151 74 / 11%); }
+}
+
+@keyframes ql-battle-outcome {
+  from { opacity: 0; transform: translateY(8px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 640px) {
+  .quest-mentor-dialog--battle {
+    width: calc(100vw - 16px) !important;
+    max-height: calc(100dvh - 16px);
+    border-radius: 16px !important;
+  }
+
+  .quest-mentor-dialog--battle .quest-mentor-dialog__header {
+    padding: 15px 54px 13px 17px;
+  }
+
+  .quest-battle-runner {
+    padding: 14px 12px 15px;
+  }
+
+  .quest-battle-results {
+    padding: 15px 12px;
+  }
+
+  .quest-battle-arena__hud {
+    gap: 10px;
+    padding: 12px !important;
+  }
+
+  .quest-battle-arena__hud > div:first-child > div:first-child,
+  .quest-battle-arena__hud > div:last-child > div:last-child {
+    width: 43px;
+    height: 43px;
+  }
+
+  .quest-battle-arena__stage {
+    height: 260px !important;
+  }
+
+  .quest-battle-arena__fallback {
+    padding-right: 2% !important;
+    padding-left: 2% !important;
+  }
+
+  .quest-battle-arena__fallback img {
+    width: 92px;
+    height: 92px;
+  }
+
+  .quest-battle-runner__question {
+    padding: 15px 12px 13px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quest-battle-runner__option,
+  .quest-battle-runner__attack,
+  .quest-battle-runner__advance,
+  .quest-battle-runner__outcome,
+  .quest-battle-results.is-victory .quest-battle-results__summary {
+    animation: none !important;
+    transition: none !important;
+  }
+}

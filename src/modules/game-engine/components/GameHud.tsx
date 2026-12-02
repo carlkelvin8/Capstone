@@ -1,0 +1,57 @@
+"use client";
+
+import { Pause } from "lucide-react";
+import { Badge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
+import type { InteractionTarget } from "../managers/GameEventBus";
+
+interface GameHudProps {
+  level: number;
+  xp: number;
+  activeQuestTitle: string | null;
+  promptTarget: InteractionTarget | null;
+  onPause: () => void;
+  onInteract: () => void;
+}
+
+export function GameHud({
+  level,
+  xp,
+  activeQuestTitle,
+  promptTarget,
+  onPause,
+  onInteract,
+}: GameHudProps) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-2.5 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <Badge variant="secondary">Level {level}</Badge>
+        <span className="font-medium">{xp} XP</span>
+        {activeQuestTitle ? (
+          <span className="text-muted-foreground">
+            Quest: <strong className="text-foreground">{activeQuestTitle}</strong>
+          </span>
+        ) : null}
+      </div>
+
+      <div className="flex items-center gap-2">
+        {promptTarget ? (
+          <Button size="sm" onClick={onInteract}>
+            {promptTarget.kind === "npc"
+              ? `Talk to ${promptTarget.npcName} [E]`
+              : `${promptTarget.label} [E]`}
+          </Button>
+        ) : null}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onPause}
+          aria-label="Pause game"
+        >
+          <Pause className="h-4 w-4" aria-hidden="true" />
+          <span>Pause</span>
+        </Button>
+      </div>
+    </div>
+  );
+}

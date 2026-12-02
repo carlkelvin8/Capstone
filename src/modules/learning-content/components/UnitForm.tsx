@@ -1,0 +1,169 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { Button } from "@/shared/ui/button";
+import { ErrorState } from "@/shared/ui/error-state";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { saveLearningUnitAction } from "../actions";
+import type { LearningModuleRecord } from "../db";
+import { LEARNING_CONTENT_ROUTES } from "../routes";
+
+interface UnitFormProps {
+  initial?: LearningModuleRecord;
+  gradeLevels: Array<{ id: string; name: string }>;
+  subjects: Array<{ id: string; name: string }>;
+  gameWorlds: Array<{ id: string; title: string }>;
+}
+
+export function UnitForm({
+  initial,
+  gradeLevels,
+  subjects,
+  gameWorlds,
+}: UnitFormProps) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setErrorMessage(null);
+    const formData = new FormData(e.currentTarget);
+
+    startTransition(async () => {
+      const res = await saveLearningUnitAction(formData);
+      if (!res.ok || !res.data) {
+        setErrorMessage(res.error?.message ?? "Failed to save learning unit.");
+        return;
+      }
+      router.push(LEARNING_CONTENT_ROUTES.unitDetail(res.data.id));
+      router.refresh();
+    });
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="max-w-xl space-y-4">
+      {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
+      {errorMessage ? (
+        <ErrorState title="Save failed" message={errorMessage} />
+      ) : null}
+
+      <div className="space-y-1.5">
+        <Label htmlFor="title">Unit Title</Label>
+        <Input
+          id="title"
+          name="title"
+          defaultValue={initial?.title ?? ""}
+          required
+          placeholder="Fractions and Decimals"
+        />
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="gradeLevelId">Grade Level</Label>
+          <select
+            id="gradeLevelId"
+            name="gradeLevelId"
+            defaultValue={initial?.grade_level_id ?? gradeLevels[0]?.id ?? ""}
+            required
+            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {gradeLevels.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="subjectId">Subject</Label>
+          <select
+            id="subjectId"
+            name="subjectId"
+            defaultValue={initial?.subject_id ?? subjects[0]?.id ?? ""}
+            required
+            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {subjects.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="gameMapId">Game World (Optional)</Label>
+        <select
+          id="gameMapId"
+          name="gameMapId"
+          defaultValue={initial?.game_map_id ?? ""}
+          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <option value="">None selected</option>
+          {gameWorlds.map((w) => (
+            <option key={w.id} value={w.id}>
+              {w.title}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="summary">Description</Label>
+        <textarea
+          id="summary"
+          name="summary"
+          rows={3}
+          required
+          defaultValue={initial?.summary ?? ""}
+          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          placeholder="Describe what students will learn in this unit..."
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="objectivesText">
+          Learning Objectives (one per line)
+        </Label>
+        <textarea
+          id="objectivesText"
+          name="objectivesText"
+          rows={3}
+          defaultValue={(initial?.objectives ?? []).join("\n")}
+          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          placeholder="Compare equivalent fractions&#10;Convert fractions to decimals"
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="status">Publication State</Label>
+        <select
+          id="status"
+          name="status"
+          defaultValue={initial?.status ?? "draft"}
+          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <option value="draft">Draft</option>
+          <option value="published">Published</option>
+          <option value="archived">Archived</option>
+        </select>
+      </div>
+
+      <div className="flex items-center gap-3 pt-2">
+        <Button type="submit" disabled={isPending}>
+          {isPending ? "Saving..." : "Save Learning Unit"}
+        </Button>
+        <Button asChild variant="outline">
+          <Link href={LEARNING_CONTENT_ROUTES.units}>Cancel</Link>
+        </Button>
+      </div>
+    </form>
+  );
+}

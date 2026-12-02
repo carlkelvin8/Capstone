@@ -1,0 +1,88 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import type { GameEventBus } from "../managers/GameEventBus";
+import type { AuthorizedGameWorldPayload } from "../types";
+
+interface PhaserGameContainerProps {
+  payload: AuthorizedGameWorldPayload;
+  bus: GameEventBus;
+}
+
+export function PhaserGameContainer({ payload, bus }: PhaserGameContainerProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const gameRef = useRef<import("phaser").Game | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function mountPhaser() {
+      if (!containerRef.current || gameRef.current) return;
+
+      const [
+        PhaserModule,
+        { BootScene },
+        { PreloadScene },
+        { WorldScene },
+      ] = await Promise.all([
+        import("phaser"),
+        import("../scenes/BootScene"),
+        import("../scenes/PreloadScene"),
+        import("../scenes/WorldScene"),
+      ]);
+
+      if (cancelled || !containerRef.current || gameRef.current) return;
+
+      const Phaser = (PhaserModule.default ?? PhaserModule) as typeof import("phaser");
+      const game = new Phaser.Game({
+        type: Phaser.AUTO,
+        width: 800,
+        height: 384,
+        parent: containerRef.current,
+        backgroundColor: "#e2e8f0",
+        pixelArt: true,
+        roundPixels: true,
+        scale: {
+          mode: Phaser.Scale.FIT,
+          autoCenter: Phaser.Scale.CENTER_HORIZONTALLY,
+        },
+        physics: {
+          default: "arcade",
+          arcade: {
+            gravity: { x: 0, y: 780 },
+            debug: false,
+          },
+        },
+        scene: [
+          new BootScene(),
+          new PreloadScene(
+            payload.tiledMapPath,
+            bus,
+            payload.selectedCharacter
+          ),
+          new WorldScene(payload, bus),
+        ],
+      });
+
+      gameRef.current = game;
+    }
+
+    void mountPhaser();
+
+    return () => {
+      cancelled = true;
+      if (gameRef.current) {
+        gameRef.current.destroy(true);
+        gameRef.current = null;
+      }
+    };
+  }, [payload, bus]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="w-full overflow-hidden rounded-lg border bg-muted/20"
+      aria-label={`${payload.worldTitle} 2D RPG game canvas`}
+    />
+  );
+}

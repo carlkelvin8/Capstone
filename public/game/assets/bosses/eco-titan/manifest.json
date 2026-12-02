@@ -1,0 +1,40 @@
+{
+  "id": "eco-titan",
+  "name": "Eco Titan",
+  "subjectTheme": "Science",
+  "animationMode": "procedural",
+  "sourceAsset": "/game/assets/source/eco-titan.jpg",
+  "portrait": "/game/assets/bosses/eco-titan/portrait.png",
+  "spriteDimensions": {
+    "width": 192,
+    "height": 192
+  },
+  "origin": {
+    "x": 0.5,
+    "y": 0.95
+  },
+  "poses": {
+    "idle": "/game/assets/bosses/eco-titan/idle.png",
+    "attack": "/game/assets/bosses/eco-titan/attack.png",
+    "hurt": "/game/assets/bosses/eco-titan/hurt.png",
+    "defeat": "/game/assets/bosses/eco-titan/defeat.png"
+  },
+  "futureSpriteSheetSpecs": {
+    "idle": {
+      "frames": 4,
+      "frameRate": 5
+    },
+    "attack": {
+      "frames": 6,
+      "frameRate": 10
+    },
+    "hurt": {
+      "frames": 3,
+      "frameRate": 8
+    },
+    "defeat": {
+      "frames": 4,
+      "frameRate": 6
+    }
+  }
+}

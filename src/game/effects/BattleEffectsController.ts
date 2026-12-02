@@ -1,0 +1,158 @@
+import type * as Phaser from "phaser";
+
+export interface BattleEffectsControllerOptions {
+  scene: Phaser.Scene;
+  reducedMotion?: boolean;
+}
+
+export interface StrikeEffectPayload {
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  colorHex: string;
+  textureKey?: string;
+  label?: string;
+}
+
+const MAX_PARTICLES_PER_BURST = 10;
+
+function parseHexColor(hex: string, fallback = 0x38bdf8): number {
+  const cleaned = hex.replace("#", "").trim();
+  const parsed = Number.parseInt(cleaned, 16);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+export class BattleEffectsController {
+  private readonly scene: Phaser.Scene;
+  private reducedMotion: boolean;
+  private readonly trackedObjects = new Set<Phaser.GameObjects.GameObject>();
+  private destroyed = false;
+
+  constructor(options: BattleEffectsControllerOptions) {
+    this.scene = options.scene;
+    this.reducedMotion = options.reducedMotion ?? false;
+  }
+
+  public setReducedMotion(enabled: boolean): void {
+    this.reducedMotion = enabled;
+  }
+
+  public playStrike(payload: StrikeEffectPayload): void {
+    if (this.destroyed) return;
+    const color = parseHexColor(payload.colorHex);
+
+    if (this.reducedMotion) {
+      this.spawnFloatingLabel(payload.toX, payload.toY - 56, payload.label ?? "!", payload.colorHex);
+      return;
+    }
+
+    const useSprite = Boolean(
+      payload.textureKey && this.scene.textures.exists(payload.textureKey)
+    );
+
+    const orb: Phaser.GameObjects.Sprite | Phaser.GameObjects.Arc =
+      useSprite && payload.textureKey
+        ? this.scene.add.sprite(payload.fromX, payload.fromY, payload.textureKey).setScale(0.32)
+        : this.scene.add.circle(payload.fromX, payload.fromY, 10, color, 0.92);
+
+    orb.setDepth(25);
+    this.trackedObjects.add(orb);
+
+    this.scene.tweens.add({
+      targets: orb,
+      x: payload.toX,
+      y: payload.toY,
+      duration: 240,
+      ease: "Cubic.Out",
+      onComplete: () => {
+        this.trackedObjects.delete(orb);
+        if (orb.active) orb.destroy();
+        if (this.destroyed) return;
+        this.spawnImpactBurst(payload.toX, payload.toY, color, payload.textureKey);
+        if (payload.label) {
+          this.spawnFloatingLabel(payload.toX, payload.toY - 58, payload.label, payload.colorHex);
+        }
+      },
+    });
+  }
+
+  public playVictoryBurst(x: number, y: number, colorHex: string, textureKey?: string): void {
+    if (this.destroyed || this.reducedMotion) return;
+    const color = parseHexColor(colorHex, 0xfacc15);
+    this.spawnImpactBurst(x, y, color, textureKey);
+  }
+
+  private spawnImpactBurst(
+    x: number,
+    y: number,
+    color: number,
+    textureKey?: string
+  ): void {
+    const useSprite = Boolean(textureKey && this.scene.textures.exists(textureKey));
+
+    for (let i = 0; i < MAX_PARTICLES_PER_BURST; i += 1) {
+      const angle = (Math.PI * 2 * i) / MAX_PARTICLES_PER_BURST;
+      const dist = 28 + (i % 3) * 14;
+      const particle: Phaser.GameObjects.Sprite | Phaser.GameObjects.Arc =
+        useSprite && textureKey
+          ? this.scene.add.sprite(x, y, textureKey).setScale(0.18).setAlpha(0.9)
+          : this.scene.add.circle(x, y, 4, color, 0.9);
+
+      particle.setDepth(26);
+      this.trackedObjects.add(particle);
+
+      this.scene.tweens.add({
+        targets: particle,
+        x: x + Math.cos(angle) * dist,
+        y: y + Math.sin(angle) * dist,
+        alpha: 0,
+        scale: 0.04,
+        duration: 340,
+        ease: "Quad.Out",
+        onComplete: () => {
+          this.trackedObjects.delete(particle);
+          if (particle.active) particle.destroy();
+        },
+      });
+    }
+  }
+
+  private spawnFloatingLabel(x: number, y: number, label: string, colorHex: string): void {
+    const text = this.scene.add
+      .text(x, y, label, {
+        fontFamily: "system-ui, sans-serif",
+        fontSize: "15px",
+        fontStyle: "bold",
+        color: "#ffffff",
+        stroke: colorHex,
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(30);
+
+    this.trackedObjects.add(text);
+
+    this.scene.tweens.add({
+      targets: text,
+      y: y - 24,
+      alpha: 0,
+      duration: 650,
+      ease: "Sine.Out",
+      onComplete: () => {
+        this.trackedObjects.delete(text);
+        if (text.active) text.destroy();
+      },
+    });
+  }
+
+  public destroy(): void {
+    this.destroyed = true;
+    for (const obj of this.trackedObjects) {
+      if (obj.active) {
+        obj.destroy();
+      }
+    }
+    this.trackedObjects.clear();
+  }
+}

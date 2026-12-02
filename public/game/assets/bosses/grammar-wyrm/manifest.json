@@ -1,0 +1,40 @@
+{
+  "id": "grammar-wyrm",
+  "name": "Grammar Wyrm",
+  "subjectTheme": "English",
+  "animationMode": "procedural",
+  "sourceAsset": "/game/assets/source/grammar-wyrm.jpg",
+  "portrait": "/game/assets/bosses/grammar-wyrm/portrait.png",
+  "spriteDimensions": {
+    "width": 192,
+    "height": 192
+  },
+  "origin": {
+    "x": 0.5,
+    "y": 0.95
+  },
+  "poses": {
+    "idle": "/game/assets/bosses/grammar-wyrm/idle.png",
+    "attack": "/game/assets/bosses/grammar-wyrm/attack.png",
+    "hurt": "/game/assets/bosses/grammar-wyrm/hurt.png",
+    "defeat": "/game/assets/bosses/grammar-wyrm/defeat.png"
+  },
+  "futureSpriteSheetSpecs": {
+    "idle": {
+      "frames": 4,
+      "frameRate": 5
+    },
+    "attack": {
+      "frames": 6,
+      "frameRate": 10
+    },
+    "hurt": {
+      "frames": 3,
+      "frameRate": 8
+    },
+    "defeat": {
+      "frames": 4,
+      "frameRate": 6
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "id": "mage",
+  "name": "Mage",
+  "animationMode": "procedural",
+  "sourceAsset": "/game/assets/source/mage.png",
+  "portrait": "/game/assets/characters/mage/portrait.png",
+  "spriteDimensions": {
+    "width": 128,
+    "height": 128
+  },
+  "origin": {
+    "x": 0.5,
+    "y": 0.95
+  },
+  "collision": {
+    "width": 24,
+    "height": 34
+  },
+  "poses": {
+    "idle": "/game/assets/characters/mage/idle.png",
+    "walk": "/game/assets/characters/mage/walk.png",
+    "jump": "/game/assets/characters/mage/jump.png",
+    "attack": "/game/assets/characters/mage/attack.png",
+    "hurt": "/game/assets/characters/mage/hurt.png",
+    "victory": "/game/assets/characters/mage/victory.png"
+  },
+  "futureSpriteSheetSpecs": {
+    "idle": {
+      "frames": 4,
+      "frameRate": 6
+    },
+    "walk": {
+      "frames": 6,
+      "frameRate": 10
+    },
+    "jump": {
+      "frames": 3,
+      "frameRate": 8
+    },
+    "fall": {
+      "frames": 2,
+      "frameRate": 6
+    },
+    "attack": {
+      "frames": 6,
+      "frameRate": 12
+    },
+    "hurt": {
+      "frames": 3,
+      "frameRate": 8
+    },
+    "victory": {
+      "frames": 4,
+      "frameRate": 6
+    }
+  }
+}

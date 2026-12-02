@@ -1,0 +1,40 @@
+{
+  "id": "knowledge-golem",
+  "name": "Knowledge Golem",
+  "subjectTheme": "Mathematics",
+  "animationMode": "procedural",
+  "sourceAsset": "/game/assets/source/knowledge-golem.jpg",
+  "portrait": "/game/assets/bosses/knowledge-golem/portrait.png",
+  "spriteDimensions": {
+    "width": 192,
+    "height": 192
+  },
+  "origin": {
+    "x": 0.5,
+    "y": 0.95
+  },
+  "poses": {
+    "idle": "/game/assets/bosses/knowledge-golem/idle.png",
+    "attack": "/game/assets/bosses/knowledge-golem/attack.png",
+    "hurt": "/game/assets/bosses/knowledge-golem/hurt.png",
+    "defeat": "/game/assets/bosses/knowledge-golem/defeat.png"
+  },
+  "futureSpriteSheetSpecs": {
+    "idle": {
+      "frames": 4,
+      "frameRate": 5
+    },
+    "attack": {
+      "frames": 6,
+      "frameRate": 10
+    },
+    "hurt": {
+      "frames": 3,
+      "frameRate": 8
+    },
+    "defeat": {
+      "frames": 4,
+      "frameRate": 6
+    }
+  }
+}
