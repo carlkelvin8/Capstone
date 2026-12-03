@@ -5,10 +5,10 @@ import { logoutAction } from "@/modules/authentication/service";
 import { TEACHER_ROUTES } from "@/modules/teacher/routes";
 
 const TEACHER_NAV: NavItem[] = [
-  { href: TEACHER_ROUTES.overview, label: "Overview" },
-  { href: TEACHER_ROUTES.classes, label: "My Classes" },
-  { href: TEACHER_ROUTES.content, label: "Learning Content" },
-  { href: TEACHER_ROUTES.progress, label: "Student Progress" },
+  { href: TEACHER_ROUTES.overview, label: "Overview", icon: "overview" },
+  { href: TEACHER_ROUTES.classes, label: "My Classes", icon: "classes" },
+  { href: TEACHER_ROUTES.content, label: "Learning Content", icon: "content" },
+  { href: TEACHER_ROUTES.progress, label: "Student Progress", icon: "progress" },
 ];
 
 export default async function TeacherLayout({

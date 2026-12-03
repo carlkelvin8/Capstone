@@ -5,10 +5,10 @@ import { logoutAction } from "@/modules/authentication/service";
 import { ADMIN_ROUTES } from "@/modules/administrator/routes";
 
 const ADMIN_NAV: NavItem[] = [
-  { href: ADMIN_ROUTES.overview, label: "Overview" },
-  { href: ADMIN_ROUTES.users, label: "Users" },
-  { href: ADMIN_ROUTES.academics, label: "Academics" },
-  { href: ADMIN_ROUTES.system, label: "System" },
+  { href: ADMIN_ROUTES.overview, label: "Overview", icon: "overview" },
+  { href: ADMIN_ROUTES.users, label: "Users", icon: "users" },
+  { href: ADMIN_ROUTES.academics, label: "Academics", icon: "academics" },
+  { href: ADMIN_ROUTES.system, label: "System", icon: "system" },
 ];
 
 export default async function AdminLayout({
