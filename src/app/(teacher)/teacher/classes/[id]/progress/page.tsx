@@ -23,7 +23,7 @@ export default async function TeacherClassProgressRoute({ params }: Props) {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`${result.classroom.name} — Progress`}
+        title={`${result.classroom.name}: Progress`}
         description="Track quest completions, earned XP, and assessment scores for this classroom."
         primaryAction={
           <Button asChild variant="outline" size="sm">

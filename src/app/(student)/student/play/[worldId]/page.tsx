@@ -35,7 +35,7 @@ export default async function StudentPlayWorldRoute({ params }: Props) {
     <div className="space-y-3">
       <PageHeader
         title={payload.worldTitle}
-        description={`${payload.subjectName} — Explore platforms, talk to guides, and complete quests.`}
+        description={`${payload.subjectName}: Explore platforms, talk to guides, and complete quests.`}
       />
       <SideScrollingWorldPlayer
         payload={payload}

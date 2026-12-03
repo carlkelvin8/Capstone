@@ -36,7 +36,7 @@ export default async function TeacherClassStudentsRoute({
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`${result.classroom.name} — Students`}
+        title={`${result.classroom.name}: Students`}
         description="View enrolled students in this classroom."
       />
       <ClassroomSubNav classroomId={result.classroom.id} />

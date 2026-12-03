@@ -25,7 +25,7 @@ export default async function StudentWorldDetailRoute({ params }: Props) {
     <div className="space-y-6">
       <PageHeader
         title={detail.world.title}
-        description={`${detail.world.subjectName} — ${detail.world.description ?? "Explore learning quests in 2D."}`}
+        description={`${detail.world.subjectName}: ${detail.world.description ?? "Explore learning quests in 2D."}`}
         primaryAction={
           <Button asChild size="lg">
             <Link href={STUDENT_ROUTES.playWorld(detail.world.id)}>

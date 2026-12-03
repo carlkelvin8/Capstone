@@ -35,7 +35,7 @@ export default async function StudentSubjectProgressRoute({ params }: Props) {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`${detail.subject.name} — Progress`}
+        title={`${detail.subject.name} Progress`}
         description={
           detail.subject.description ??
           "Track your quest milestones and graded assessments in this subject."

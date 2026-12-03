@@ -46,7 +46,7 @@ export default async function StudentAchievementsRoute() {
         <CardHeader className="pb-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-base">
-              Level {profile.level} — {profile.levelTitle}
+              Level {profile.level} · {profile.levelTitle}
             </CardTitle>
             <Badge variant="secondary">{profile.totalXp} Verified XP</Badge>
           </div>

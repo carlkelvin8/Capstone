@@ -180,7 +180,7 @@ export function AdminGamificationConfigPanel({
                 className="flex items-center justify-between px-3 py-2"
               >
                 <span className="font-medium">
-                  Level {t.level} — {t.title}
+                  Level {t.level} · {t.title}
                 </span>
                 <span className="font-mono text-xs text-muted-foreground">
                   {t.minXp} XP

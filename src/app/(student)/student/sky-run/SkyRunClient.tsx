@@ -47,7 +47,7 @@ export function SkyRunClient({ character }: SkyRunClientProps) {
                   : "border-border bg-card text-muted-foreground hover:text-foreground"
               }`}
             >
-              {realm.subjectName} — {realm.worldTitle}
+              {realm.subjectName} ({realm.worldTitle})
             </button>
           );
         })}

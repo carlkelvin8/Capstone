@@ -20,7 +20,7 @@ export default async function TeacherClassAssignmentsRoute({ params }: Props) {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`${result.classroom.name} — Assignments`}
+        title={`${result.classroom.name}: Assignments`}
         description="Assign published learning units, quests, and assessments to this classroom."
       />
       <ClassroomSubNav classroomId={result.classroom.id} />

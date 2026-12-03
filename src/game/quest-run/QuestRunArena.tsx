@@ -497,7 +497,7 @@ export function QuestRunArena({
                 {state.lastEvent.message}
               </strong>
               {state.lastEvent.explanation
-                ? ` — ${state.lastEvent.explanation}`
+                ? ` (${state.lastEvent.explanation})`
                 : ""}
             </span>
           ) : (

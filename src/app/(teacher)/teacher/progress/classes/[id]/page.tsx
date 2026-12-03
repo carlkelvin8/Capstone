@@ -45,7 +45,7 @@ export default async function TeacherClassAnalyticsRoute({
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`${data.classroom.name} — Analytics`}
+        title={`${data.classroom.name}: Analytics`}
         description={`${data.classroom.subjectName} · ${data.classroom.gradeLevelName}`}
         primaryAction={
           <Button asChild variant="outline">
