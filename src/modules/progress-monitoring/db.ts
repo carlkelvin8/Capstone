@@ -133,7 +133,7 @@ export async function fetchTeacherAnalyticsSnapshot(
     supabase
       .from("quests")
       .select(
-        "id, title, xp_reward, required_lesson_ids, mini_game_id, assessment_id, game_map:game_maps(id, title, subject_id), mini_game:mini_games(id, title), assessment:assessments(id, title)"
+        "id, title, xp_reward, required_lesson_ids, mini_game_id, assessment_id, game_map:game_maps(id, title, subject_id), mini_game:mini_games(id, title), assessment:assessments!quests_assessment_id_fkey(id, title)"
       )
       .eq("status", "published")
       .order("created_at", { ascending: true }),
@@ -225,7 +225,7 @@ export async function fetchStudentDetailedProgressBundle(studentId: string) {
     supabase
       .from("quests")
       .select(
-        "id, title, xp_reward, required_lesson_ids, mini_game_id, assessment_id, game_map:game_maps(id, title, subject_id), mini_game:mini_games(id, title), assessment:assessments(id, title)"
+        "id, title, xp_reward, required_lesson_ids, mini_game_id, assessment_id, game_map:game_maps(id, title, subject_id), mini_game:mini_games(id, title), assessment:assessments!quests_assessment_id_fkey(id, title)"
       )
       .eq("status", "published")
       .order("created_at", { ascending: true }),
