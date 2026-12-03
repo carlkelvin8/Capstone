@@ -44,4 +44,35 @@ describe("OpenWorldEngine", () => {
     expect(engine.getState().victory).toBe(true);
     expect(engine.getState().nearestMonster).toBeNull();
   });
+
+  it("guides through Q1-Q9 goblins, scales damage on correct answers, and unlocks Q10 boss", () => {
+    const engine = new OpenWorldEngine();
+    expect(engine.getGoblins()).toHaveLength(36);
+    expect(engine.getState().attackDamage).toBe(25);
+    expect(engine.getState().questTarget?.kind).toBe("goblin");
+    expect(engine.getState().questTarget?.stepNumber).toBe(1);
+
+    // Defeat all 9 goblins in North chapter
+    const northGoblins = engine
+      .getGoblins()
+      .filter((g) => g.direction === "north")
+      .sort((a, b) => a.stepIndex - b.stepIndex);
+
+    for (const goblin of northGoblins) {
+      expect(engine.openGoblin(goblin.id)).toBe(true);
+      const enc = engine.getState().encounter!;
+      const res = engine.answerEncounter(enc.question.correctIndex);
+      expect(res.correct).toBe(true);
+      expect(goblin.defeated).toBe(true);
+    }
+
+    expect(engine.getState().correctStreak).toBe(9);
+    expect(engine.getState().attackDamage).toBe(70); // 25 + 9 * 5
+    expect(engine.getState().questTarget?.kind).toBe("monster");
+    expect(engine.getState().questTarget?.stepNumber).toBe(10);
+
+    // Challenge Boss Now works and uses scaled damage
+    expect(engine.challengeBossNow("north")).toBe(true);
+    expect(engine.getState().encounter?.sourceKind).toBe("monster");
+  });
 });

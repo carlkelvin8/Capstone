@@ -3,7 +3,7 @@ import type { GeneratedRunQuestion, RunSubject } from "@/game/quest-run/question
 
 export type OpenWorldDirection = "north" | "east" | "south" | "west";
 
-export type InteractableKind = "tree" | "rock" | "shrine" | "monster";
+export type InteractableKind = "tree" | "rock" | "shrine" | "goblin" | "monster";
 
 export interface ResourceNodeData {
   id: string;
@@ -27,11 +27,24 @@ export interface ShrineNodeData {
   cleared: boolean;
 }
 
+export interface GoblinNodeData {
+  id: string;
+  direction: OpenWorldDirection;
+  stepIndex: number; // 1..9 within chapter
+  subject: RunSubject;
+  name: string;
+  storyBeat: string;
+  x: number;
+  y: number;
+  defeated: boolean;
+}
+
 export interface MonsterNodeData {
   id: string;
   direction: OpenWorldDirection;
   subject: RunSubject;
   boss: BossCharacterDefinition;
+  storyIntro: string;
   x: number;
   y: number;
   hp: number;
@@ -50,19 +63,51 @@ export interface CompassReading {
   defeated: boolean;
 }
 
+export interface QuestTargetReading {
+  kind: "goblin" | "monster";
+  targetId: string;
+  direction: OpenWorldDirection;
+  label: string;
+  stepNumber: number; // 1..9 for goblin, 10 for boss
+  totalSteps: number; // 10
+  distanceMeters: number;
+  angleRad: number;
+  arrow: string;
+  x: number;
+  y: number;
+}
+
+export interface ChapterProgress {
+  direction: OpenWorldDirection;
+  title: string;
+  subjectLabel: string;
+  color: string;
+  bossName: string;
+  bossId: string;
+  goblinsDefeated: number;
+  totalGoblins: number;
+  bossDefeated: boolean;
+  storylineText: string;
+}
+
 export interface ActiveEncounter {
   sourceKind: InteractableKind;
   sourceId: string;
   direction: OpenWorldDirection;
   title: string;
   subtitle: string;
+  storyBeat?: string;
   question: GeneratedRunQuestion;
+  goblinId?: string;
   monsterId?: string;
+  bossHp?: number;
+  bossMaxHp?: number;
+  currentDamage?: number;
 }
 
 export interface WorldFxEvent {
   seq: number;
-  kind: "tree" | "rock" | "shrine" | "hit" | "defeat" | "hurt";
+  kind: "tree" | "rock" | "shrine" | "goblin" | "hit" | "defeat" | "hurt";
   x: number;
   y: number;
   text: string;
@@ -83,10 +128,18 @@ export interface OpenWorldSnapshot {
   stone: number;
   shrinesCleared: number;
   totalShrines: number;
-  monstersDefeated: number;
-  totalMonsters: number;
   treesPulled: number;
   rocksCleared: number;
+  goblinsDefeated: number;
+  totalGoblins: number;
+  monstersDefeated: number;
+  totalMonsters: number;
+  correctAnswers: number;
+  correctStreak: number;
+  attackDamage: number;
+  activeChapter: ChapterProgress;
+  chapters: ChapterProgress[];
+  questTarget: QuestTargetReading | null;
   nearestPrompt: string | null;
   compass: CompassReading[];
   nearestMonster: CompassReading | null;

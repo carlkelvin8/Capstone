@@ -513,7 +513,36 @@ function initializeSqliteSchema(db: DatabaseSync): void {
   `);
 }
 
+function syncPlayableCharacters(db: DatabaseSync): void {
+  const now = new Date().toISOString();
+  const insertChar = db.prepare(
+    "INSERT OR IGNORE INTO playable_characters (id, slug, name, theme, description, portrait_asset, gameplay_asset, animation_config, display_scale, collision_width, collision_height, is_active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)"
+  );
+  ALL_PLAYABLE_CHARACTERS.forEach((char, idx) => {
+    const suffix = String(idx + 1).padStart(2, "0");
+    insertChar.run(
+      `77777777-7777-4777-8777-7777777777${suffix}`,
+      char.slug,
+      char.name,
+      char.theme,
+      char.description,
+      char.portraitPath,
+      char.gameplayTexturePath,
+      JSON.stringify({
+        animationMode: char.animationMode,
+        effectColor: char.attackStyle.effectColorHex,
+      }),
+      char.displayScale,
+      char.collision.width,
+      char.collision.height,
+      now,
+      now
+    );
+  });
+}
+
 function seedLocalDevelopmentData(db: DatabaseSync): void {
+  syncPlayableCharacters(db);
   const existingUsers = db
     .prepare("SELECT COUNT(*) as cnt FROM profiles")
     .get() as { cnt: number };

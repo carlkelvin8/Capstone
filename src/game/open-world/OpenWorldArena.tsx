@@ -3,10 +3,12 @@
 import Image from "next/image";
 import {
   Compass,
+  Flame,
   Maximize2,
   Minimize2,
   RotateCcw,
   Sparkles,
+  Swords,
   Trees,
 } from "lucide-react";
 import {
@@ -196,17 +198,22 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-            <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-emerald-200">
-              🪵 Wood: <strong>{state.wood}</strong>
+            <span className="rounded-md border border-amber-400/40 bg-amber-400/15 px-2.5 py-1 text-amber-200">
+              <Swords className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
+              Power: <strong>{state.attackDamage} DMG</strong>
             </span>
-            <span className="rounded-md border border-slate-500/40 bg-slate-700/40 px-2.5 py-1 text-slate-200">
-              🪨 Stone: <strong>{state.stone}</strong>
+            <span className="rounded-md border border-orange-400/40 bg-orange-500/15 px-2.5 py-1 text-orange-200">
+              <Flame className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
+              Streak: <strong>{state.correctStreak}</strong>
             </span>
-            <span className="rounded-md border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-sky-200">
-              ✦ Shrines: <strong>{state.shrinesCleared}/{state.totalShrines}</strong>
+            <span className="rounded-md border border-lime-500/30 bg-lime-500/10 px-2.5 py-1 text-lime-200">
+              👹 Goblins: <strong>{state.goblinsDefeated}/{state.totalGoblins}</strong>
             </span>
             <span className="rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-rose-200">
-              ⚔ Monsters: <strong>{state.monstersDefeated}/{state.totalMonsters}</strong>
+              ⚔ Bosses: <strong>{state.monstersDefeated}/{state.totalMonsters}</strong>
+            </span>
+            <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-emerald-200">
+              🪵 <strong>{state.wood}</strong> · 🪨 <strong>{state.stone}</strong>
             </span>
           </div>
         </div>
@@ -242,6 +249,76 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
               </>
             )}
           </Button>
+        </div>
+      </div>
+
+      {/* Storyline & Active Quest Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-gradient-to-r from-slate-900/95 via-slate-900/90 to-amber-950/35 px-4 py-2.5 text-xs text-slate-200 shadow-md">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className="rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider"
+              style={{
+                borderColor: `${state.activeChapter.color}66`,
+                color: state.activeChapter.color,
+                backgroundColor: `${state.activeChapter.color}18`,
+              }}
+            >
+              {state.activeChapter.title}
+            </span>
+            <span className="font-mono text-[11px] text-slate-300">
+              Goblins: <strong>{state.activeChapter.goblinsDefeated}/9</strong> · Boss:{" "}
+              <strong>{state.activeChapter.bossName}</strong>
+            </span>
+            {state.questTarget ? (
+              <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/20 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-200">
+                <Compass className="h-3 w-3" aria-hidden="true" />
+                {state.questTarget.arrow}{" "}
+                {state.questTarget.kind === "monster"
+                  ? `BOSS (10/10)`
+                  : `Goblin (${state.questTarget.stepNumber}/10)`}{" "}
+                · {state.questTarget.distanceMeters}m
+              </span>
+            ) : null}
+          </div>
+          <p className="text-xs font-medium text-amber-100/95">
+            {state.activeChapter.storylineText}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {state.chapters.map((ch) => {
+            const isActive = ch.direction === state.activeChapter.direction;
+            return (
+              <button
+                key={ch.direction}
+                type="button"
+                disabled={ch.bossDefeated}
+                onClick={() => engine.selectChapter(ch.direction)}
+                className={`rounded-lg border px-2 py-1 font-mono text-[10px] font-bold uppercase transition-colors ${
+                  ch.bossDefeated
+                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 line-through opacity-70"
+                    : isActive
+                    ? "border-amber-400 bg-amber-400 text-slate-950"
+                    : "border-slate-700 bg-slate-800/80 text-slate-300 hover:border-amber-400/60 hover:text-white"
+                }`}
+              >
+                {ch.direction}
+              </button>
+            );
+          })}
+
+          {!state.activeChapter.bossDefeated ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => engine.challengeBossNow(state.activeChapter.direction)}
+              className="ml-1 bg-rose-500 text-xs font-bold text-white shadow-md hover:bg-rose-400"
+            >
+              <Swords className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Challenge Boss Now</span>
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -340,6 +417,16 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
                 />
               )
             )}
+            {/* Active Quest Target */}
+            {state.questTarget ? (
+              <span
+                style={{
+                  left: `${(state.questTarget.x / WORLD_WIDTH) * 100}%`,
+                  top: `${(state.questTarget.y / WORLD_HEIGHT) * 100}%`,
+                }}
+                className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full bg-amber-300/80"
+              />
+            ) : null}
             {/* Hero */}
             <span
               style={{
@@ -433,6 +520,41 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
               <p className="mt-1 text-xs text-slate-300">
                 {state.encounter.subtitle}
               </p>
+              {state.encounter.storyBeat ? (
+                <p className="mt-2 rounded-lg border border-amber-400/25 bg-amber-400/10 px-3 py-1.5 text-xs italic text-amber-100">
+                  {state.encounter.storyBeat}
+                </p>
+              ) : null}
+              {typeof state.encounter.bossHp === "number" &&
+              typeof state.encounter.bossMaxHp === "number" ? (
+                <div className="mt-2.5 space-y-1">
+                  <div className="flex items-center justify-between font-mono text-[11px] text-rose-200">
+                    <span>Boss HP</span>
+                    <span>
+                      {state.encounter.bossHp}/{state.encounter.bossMaxHp} · Strike:{" "}
+                      <strong className="text-amber-300">
+                        {state.encounter.currentDamage ?? state.attackDamage} DMG
+                      </strong>
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                    <div
+                      className="h-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all"
+                      style={{
+                        width: `${Math.max(
+                          0,
+                          Math.min(
+                            100,
+                            (state.encounter.bossHp /
+                              Math.max(1, state.encounter.bossMaxHp)) *
+                              100
+                          )
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : null}
               <p className="mt-3 text-base font-bold leading-snug text-white sm:text-lg">
                 {state.encounter.question.prompt}
               </p>

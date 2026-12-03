@@ -79,7 +79,7 @@ export function CharacterSelectionPage({
         <div className="rpg-character-info"><p className="rpg-kicker">Your playable adventurer</p><h2>{highlighted.name}</h2><p>{highlighted.theme}</p><p>{highlighted.description}</p><span className="rpg-character-style">{highlighted.attackStyle.label}</span></div>
         <button type="button" aria-label="Next character" disabled={characters.length < 2} onClick={()=>setHighlighted(characters[(characters.findIndex(c=>c.slug===highlighted.slug)+1)%characters.length]!)}>→</button>
       </div> : <p>No playable characters are available yet.</p>}
-      <div className="rpg-character-roster grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="rpg-character-roster grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
         {characters.map((char) => (
           <CharacterCard
             key={char.slug}

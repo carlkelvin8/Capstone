@@ -120,7 +120,7 @@ describe("5 Characters x 3 Bosses = 15 Boss Battle Combination Matrix", () => {
       }
     }
 
-    expect(comboCount).toBe(15);
+    expect(comboCount).toBe(18);
   });
 
   it("supports reduced-motion toggling cleanly in the Boss Arena", () => {

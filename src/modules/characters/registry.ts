@@ -3,7 +3,8 @@ export type CharacterSlug =
   | "mage"
   | "archer"
   | "healer"
-  | "scholar";
+  | "scholar"
+  | "carl-manahan";
 
 export type CharacterAnimState =
   | "idle"
@@ -244,6 +245,46 @@ export const PLAYABLE_CHARACTER_REGISTRY: Record<
       label: "Knowledge Wave",
       victoryLabel: "Glowing book celebration",
       effectColorHex: "#3b82f6",
+      effectTexturePath: "/game/assets/effects/energy-blue.png",
+      projectile: true,
+    },
+    isActive: true,
+  },
+  "carl-manahan": {
+    id: "carl-manahan",
+    slug: "carl-manahan",
+    name: "Carl Manahan",
+    theme: "AI Drone Specialist",
+    description:
+      "A tech-savvy learner who uses AI drones to solve problems, explore, and overcome challenges.",
+    portraitPath: "/game/assets/characters/carl-manahan/portrait.png",
+    gameplayTexturePath: "/game/assets/characters/carl-manahan/idle.png",
+    poses: {
+      idle: "/game/assets/characters/carl-manahan/idle.png",
+      walk: "/game/assets/characters/carl-manahan/walk.png",
+      jump: "/game/assets/characters/carl-manahan/jump.png",
+      attack: "/game/assets/characters/carl-manahan/attack.png",
+      hurt: "/game/assets/characters/carl-manahan/hurt.png",
+      victory: "/game/assets/characters/carl-manahan/victory.png",
+    },
+    spriteDimensions: { width: 128, height: 128 },
+    displayScale: 0.38,
+    origin: { x: 0.5, y: 0.95 },
+    collision: { width: 24, height: 34 },
+    animationMode: "procedural",
+    animations: {
+      idle: { frames: 1, frameRate: 4, repeat: -1 },
+      walk: { frames: 1, frameRate: 8, repeat: -1 },
+      jump: { frames: 1, frameRate: 6, repeat: 0 },
+      fall: { frames: 1, frameRate: 4, repeat: 0 },
+      attack: { frames: 1, frameRate: 10, repeat: 0 },
+      hurt: { frames: 1, frameRate: 8, repeat: 0 },
+      victory: { frames: 1, frameRate: 6, repeat: 0 },
+    },
+    attackStyle: {
+      label: "Drone Strike",
+      victoryLabel: "AI Drones celebrate",
+      effectColorHex: "#38bdf8",
       effectTexturePath: "/game/assets/effects/energy-blue.png",
       projectile: true,
     },

@@ -1,9 +1,14 @@
-import { resolveBossDefinition } from "@/modules/bosses/registry";
+import {
+  resolveBossDefinition,
+  type BossCharacterDefinition,
+} from "@/modules/bosses/registry";
 import type { RunSubject } from "@/game/quest-run/questions";
 import type {
   CompassReading,
+  GoblinNodeData,
   MonsterNodeData,
   OpenWorldDirection,
+  QuestTargetReading,
   ResourceNodeData,
   ShrineNodeData,
 } from "./types";
@@ -13,35 +18,220 @@ export const WORLD_HEIGHT = 1800;
 export const SPAWN_X = WORLD_WIDTH / 2;
 export const SPAWN_Y = WORLD_HEIGHT / 2;
 
+export const CHAPTER_ORDER: OpenWorldDirection[] = [
+  "north",
+  "east",
+  "south",
+  "west",
+];
+
+export const ASTRAL_SENTINEL_BOSS: BossCharacterDefinition = {
+  slug: "astral-sentinel",
+  name: "Astral Sentinel",
+  defaultSubjectTheme: "Mixed Lore",
+  description:
+    "Ancient celestial guardian of the Astral Overlook, weaving science, math, and wordcraft into starlight trials.",
+  assessmentTheme: "Cross-realm mastery of Science, Mathematics, and English.",
+  portraitPath: "/game/assets/bosses/grammar-wyrm/portrait.png",
+  gameplayTexturePath: "/game/assets/bosses/grammar-wyrm/idle.png",
+  poses: {
+    idle: "/game/assets/bosses/grammar-wyrm/idle.png",
+    attack: "/game/assets/bosses/grammar-wyrm/attack.png",
+    hurt: "/game/assets/bosses/grammar-wyrm/hurt.png",
+    defeat: "/game/assets/bosses/grammar-wyrm/defeat.png",
+  },
+  spriteDimensions: { width: 192, height: 192 },
+  origin: { x: 0.5, y: 0.95 },
+  animationMode: "procedural",
+  visualEffectType: "purple_arcane_letters",
+  effectColorHex: "#c084fc",
+  effectTexturePath: "/game/assets/effects/energy-purple.png",
+  defaultVisualHealth: 100,
+  isActive: true,
+};
+
 export const DIRECTION_META: Record<
   OpenWorldDirection,
-  { title: string; subject: RunSubject; subjectLabel: string; color: string }
+  {
+    title: string;
+    subject: RunSubject;
+    subjectLabel: string;
+    color: string;
+    chapterTitle: string;
+    chapterOpening: string;
+  }
 > = {
   north: {
     title: "Whispering Pines",
     subject: "science",
     subjectLabel: "Science",
     color: "#34d399",
+    chapterTitle: "Chapter I · The Whispering Pines",
+    chapterOpening:
+      "Timber Goblins are blocking the forest trail! Defeat 9 scouts to awaken Eco Titan.",
   },
   east: {
     title: "Numberland Quarry",
     subject: "math",
     subjectLabel: "Mathematics",
     color: "#38bdf8",
+    chapterTitle: "Chapter II · The Numberland Quarry",
+    chapterOpening:
+      "Quarry Goblins stole the crystal runes! Clear 9 scouts to face Knowledge Golem.",
   },
   south: {
     title: "Lexicon Ruins",
     subject: "english",
     subjectLabel: "English",
     color: "#fbbf24",
+    chapterTitle: "Chapter III · The Lexicon Ruins",
+    chapterOpening:
+      "Scribe Goblins scrambled the ancient scrolls! Defeat 9 scouts to challenge Grammar Wyrm.",
   },
   west: {
     title: "Astral Overlook",
     subject: "science",
     subjectLabel: "Mixed Lore",
     color: "#c084fc",
+    chapterTitle: "Chapter IV · The Astral Overlook",
+    chapterOpening:
+      "Shadow Goblins guard the starlit ridge! Vanquish 9 scouts to confront Astral Sentinel.",
   },
 };
+
+const GOBLIN_TITLES = [
+  "Scout Goblin",
+  "Briar Goblin",
+  "Lantern Goblin",
+  "Torch Goblin",
+  "Slinger Goblin",
+  "Shield Goblin",
+  "Runic Goblin",
+  "Captain Goblin",
+  "Elite Gatekeeper Goblin",
+];
+
+const GOBLIN_STORY_BEATS: Record<OpenWorldDirection, string[]> = {
+  north: [
+    "A forest scout leaps from the ferns—answer to clear the trailhead!",
+    "Leaves rustle as a second goblin blocks the mossy bridge.",
+    "A lantern goblin guards the creek; your wisdom lights the way.",
+    "Mid-forest ambush! Answer swiftly to power up your blade.",
+    "Halfway through the Pines—a slinger goblin aims from the pines!",
+    "A shield goblin stands before the Elder Grove.",
+    "Runic symbols glow on a goblin's club—break its guard!",
+    "The Captain Goblin rallies the last forest patrol.",
+    "Final Gatekeeper! Defeat this goblin to summon Eco Titan!",
+  ],
+  east: [
+    "A quarry scout blocks the eastern gate with a math riddle!",
+    "Sparks fly as a second goblin guards the stone cart.",
+    "A lantern goblin hides behind the crystal pillars.",
+    "The quarry deepens—solve this puzzle to push forward!",
+    "Halfway to the core! A slinger goblin guards the bridge.",
+    "A shield goblin blocks the runic quarry steps.",
+    "Glowing numbers swirl around a runic goblin.",
+    "The Quarry Captain steps forward—your combo grows stronger!",
+    "Final Gatekeeper! Clear this goblin to face Knowledge Golem!",
+  ],
+  south: [
+    "A mischievous goblin clutches torn pages from the southern ruins.",
+    "Echoes ring out as a briar goblin blocks the stone archway.",
+    "A lantern goblin guards the fallen library pillars.",
+    "Ancient ink glows—answer correctly to mend the scroll!",
+    "Halfway through the Ruins! A slinger goblin challenges your words.",
+    "A shield goblin stands watch at Scribe's Plaza.",
+    "Arcane letters orbit a runic goblin—decode its riddle!",
+    "The Ruin Captain blocks the grand staircase.",
+    "Final Gatekeeper! Defeat this goblin to awaken Grammar Wyrm!",
+  ],
+  west: [
+    "A shadow scout emerges from the starlit mist!",
+    "Floating crystals hum as a second goblin bars the ridge.",
+    "A lantern goblin holds a stolen starlight shard.",
+    "The astral wind rises—answer to steady your footing!",
+    "Halfway to the Overlook! A slinger goblin tests your lore.",
+    "A shield goblin guards the Starlight Altar.",
+    "Cosmic runes shimmer around an elite runic goblin.",
+    "The Astral Captain stands before the final summit.",
+    "Final Gatekeeper! Defeat this goblin to confront Astral Sentinel!",
+  ],
+};
+
+export function createInitialGoblins(): GoblinNodeData[] {
+  const goblins: GoblinNodeData[] = [];
+
+  // North: from (1200, 740) up to (1200, 260)
+  for (let i = 0; i < 9; i++) {
+    const step = i + 1;
+    const xOffset = i % 2 === 0 ? -42 : 42;
+    goblins.push({
+      id: `goblin-north-${step}`,
+      direction: "north",
+      stepIndex: step,
+      subject: "science",
+      name: `${GOBLIN_TITLES[i]} (${step}/9)`,
+      storyBeat: GOBLIN_STORY_BEATS.north[i]!,
+      x: 1200 + xOffset,
+      y: 740 - i * 58,
+      defeated: false,
+    });
+  }
+
+  // East: from (1390, 900) right to (2070, 900)
+  for (let i = 0; i < 9; i++) {
+    const step = i + 1;
+    const yOffset = i % 2 === 0 ? -40 : 40;
+    goblins.push({
+      id: `goblin-east-${step}`,
+      direction: "east",
+      stepIndex: step,
+      subject: "math",
+      name: `${GOBLIN_TITLES[i]} (${step}/9)`,
+      storyBeat: GOBLIN_STORY_BEATS.east[i]!,
+      x: 1390 + i * 84,
+      y: 900 + yOffset,
+      defeated: false,
+    });
+  }
+
+  // South: from (1200, 1060) down to (1200, 1540)
+  for (let i = 0; i < 9; i++) {
+    const step = i + 1;
+    const xOffset = i % 2 === 0 ? 42 : -42;
+    goblins.push({
+      id: `goblin-south-${step}`,
+      direction: "south",
+      stepIndex: step,
+      subject: "english",
+      name: `${GOBLIN_TITLES[i]} (${step}/9)`,
+      storyBeat: GOBLIN_STORY_BEATS.south[i]!,
+      x: 1200 + xOffset,
+      y: 1060 + i * 58,
+      defeated: false,
+    });
+  }
+
+  // West: from (1010, 900) left to (330, 900)
+  const westSubjects: RunSubject[] = ["science", "math", "english"];
+  for (let i = 0; i < 9; i++) {
+    const step = i + 1;
+    const yOffset = i % 2 === 0 ? 40 : -40;
+    goblins.push({
+      id: `goblin-west-${step}`,
+      direction: "west",
+      stepIndex: step,
+      subject: westSubjects[i % 3]!,
+      name: `${GOBLIN_TITLES[i]} (${step}/9)`,
+      storyBeat: GOBLIN_STORY_BEATS.west[i]!,
+      x: 1010 - i * 84,
+      y: 900 + yOffset,
+      defeated: false,
+    });
+  }
+
+  return goblins;
+}
 
 export function createInitialResources(): ResourceNodeData[] {
   const trees: Array<[string, OpenWorldDirection, number, number, boolean]> = [
@@ -118,7 +308,7 @@ export function createInitialShrines(): ShrineNodeData[] {
       id: "shrine-n1",
       direction: "north",
       subject: "science",
-      x: 1200,
+      x: 1120,
       y: 590,
       label: "North Canopy Shrine",
       cleared: false,
@@ -127,7 +317,7 @@ export function createInitialShrines(): ShrineNodeData[] {
       id: "shrine-n2",
       direction: "north",
       subject: "science",
-      x: 1200,
+      x: 1280,
       y: 360,
       label: "Elder Grove Shrine",
       cleared: false,
@@ -137,7 +327,7 @@ export function createInitialShrines(): ShrineNodeData[] {
       direction: "east",
       subject: "math",
       x: 1580,
-      y: 900,
+      y: 820,
       label: "East Quarry Shrine",
       cleared: false,
     },
@@ -146,7 +336,7 @@ export function createInitialShrines(): ShrineNodeData[] {
       direction: "east",
       subject: "math",
       x: 1920,
-      y: 900,
+      y: 980,
       label: "Crystal Arch Shrine",
       cleared: false,
     },
@@ -154,7 +344,7 @@ export function createInitialShrines(): ShrineNodeData[] {
       id: "shrine-s1",
       direction: "south",
       subject: "english",
-      x: 1200,
+      x: 1120,
       y: 1210,
       label: "South Plaza Shrine",
       cleared: false,
@@ -163,7 +353,7 @@ export function createInitialShrines(): ShrineNodeData[] {
       id: "shrine-s2",
       direction: "south",
       subject: "english",
-      x: 1200,
+      x: 1280,
       y: 1450,
       label: "Scribe's Pillar Shrine",
       cleared: false,
@@ -173,7 +363,7 @@ export function createInitialShrines(): ShrineNodeData[] {
       direction: "west",
       subject: "math",
       x: 820,
-      y: 900,
+      y: 820,
       label: "West Gate Shrine",
       cleared: false,
     },
@@ -182,7 +372,7 @@ export function createInitialShrines(): ShrineNodeData[] {
       direction: "west",
       subject: "english",
       x: 480,
-      y: 900,
+      y: 980,
       label: "Starlight Altar Shrine",
       cleared: false,
     },
@@ -196,10 +386,12 @@ export function createInitialMonsters(): MonsterNodeData[] {
       direction: "north",
       subject: "science",
       boss: resolveBossDefinition("eco-titan"),
+      storyIntro:
+        "The canopy trembles! Eco Titan rises to test your mastery of Science.",
       x: 1200,
-      y: 185,
-      hp: 60,
-      maxHp: 60,
+      y: 175,
+      hp: 100,
+      maxHp: 100,
       defeated: false,
     },
     {
@@ -207,10 +399,12 @@ export function createInitialMonsters(): MonsterNodeData[] {
       direction: "east",
       subject: "math",
       boss: resolveBossDefinition("knowledge-golem"),
-      x: 2190,
+      storyIntro:
+        "Stone pillars ignite! Knowledge Golem challenges your Mathematics power.",
+      x: 2210,
       y: 900,
-      hp: 60,
-      maxHp: 60,
+      hp: 100,
+      maxHp: 100,
       defeated: false,
     },
     {
@@ -218,27 +412,31 @@ export function createInitialMonsters(): MonsterNodeData[] {
       direction: "south",
       subject: "english",
       boss: resolveBossDefinition("grammar-wyrm"),
+      storyIntro:
+        "Arcane pages swirl! Grammar Wyrm descends to test your English mastery.",
       x: 1200,
-      y: 1620,
-      hp: 60,
-      maxHp: 60,
+      y: 1625,
+      hp: 100,
+      maxHp: 100,
       defeated: false,
     },
     {
       id: "monster-west",
       direction: "west",
       subject: "science",
-      boss: resolveBossDefinition("knowledge-golem"),
-      x: 210,
+      boss: ASTRAL_SENTINEL_BOSS,
+      storyIntro:
+        "Starlight converges! Astral Sentinel awaits at the edge of the world.",
+      x: 190,
       y: 900,
-      hp: 60,
-      maxHp: 60,
+      hp: 100,
+      maxHp: 100,
       defeated: false,
     },
   ];
 }
 
-function angleToCompassArrow(angleRad: number): string {
+export function angleToCompassArrow(angleRad: number): string {
   const deg = ((angleRad * 180) / Math.PI + 360) % 360;
   if (deg >= 337.5 || deg < 22.5) return "→";
   if (deg >= 22.5 && deg < 67.5) return "↘";
@@ -276,4 +474,58 @@ export function computeCompassReadings(
       if (a.defeated !== b.defeated) return a.defeated ? 1 : -1;
       return a.distanceMeters - b.distanceMeters;
     });
+}
+
+export function computeQuestTarget(
+  heroX: number,
+  heroY: number,
+  goblins: GoblinNodeData[],
+  monsters: MonsterNodeData[],
+  activeDirection: OpenWorldDirection
+): QuestTargetReading | null {
+  const chapterMonster = monsters.find(
+    (m) => m.direction === activeDirection && !m.defeated
+  );
+  if (!chapterMonster) {
+    return null;
+  }
+
+  const nextGoblin = goblins
+    .filter((g) => g.direction === activeDirection && !g.defeated)
+    .sort((a, b) => a.stepIndex - b.stepIndex)[0];
+
+  const target = nextGoblin
+    ? {
+        kind: "goblin" as const,
+        targetId: nextGoblin.id,
+        label: nextGoblin.name,
+        stepNumber: nextGoblin.stepIndex,
+        x: nextGoblin.x,
+        y: nextGoblin.y,
+      }
+    : {
+        kind: "monster" as const,
+        targetId: chapterMonster.id,
+        label: `BOSS: ${chapterMonster.boss.name}`,
+        stepNumber: 10,
+        x: chapterMonster.x,
+        y: chapterMonster.y,
+      };
+
+  const dx = target.x - heroX;
+  const dy = target.y - heroY;
+  const angleRad = Math.atan2(dy, dx);
+  return {
+    kind: target.kind,
+    targetId: target.targetId,
+    direction: activeDirection,
+    label: target.label,
+    stepNumber: target.stepNumber,
+    totalSteps: 10,
+    distanceMeters: Math.max(1, Math.round(Math.hypot(dx, dy) / 12)),
+    angleRad,
+    arrow: angleToCompassArrow(angleRad),
+    x: target.x,
+    y: target.y,
+  };
 }

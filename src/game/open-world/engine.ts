@@ -1,7 +1,10 @@
 import { createQuestionFactory, type RunSubject } from "@/game/quest-run/questions";
 import { questSfx } from "@/game/audio/sound-effects";
 import {
+  CHAPTER_ORDER,
   computeCompassReadings,
+  computeQuestTarget,
+  createInitialGoblins,
   createInitialMonsters,
   createInitialResources,
   createInitialShrines,
@@ -11,6 +14,8 @@ import {
 } from "./world-data";
 import type {
   ActiveEncounter,
+  ChapterProgress,
+  GoblinNodeData,
   MonsterNodeData,
   OpenWorldDirection,
   OpenWorldSnapshot,
@@ -29,7 +34,7 @@ function resolveCurrentZone(x: number, y: number): {
   if (Math.hypot(dx, dy) < 210) {
     return {
       name: "Sanctuary Camp",
-      subtitle: "Central Hub · Choose N / E / S / W",
+      subtitle: "Central Hub · Follow the Quest Arrow",
       color: "#f5d88c",
     };
   }
@@ -60,15 +65,19 @@ export class OpenWorldEngine {
   private stone = 0;
   private treesPulled = 0;
   private rocksCleared = 0;
+  private correctAnswers = 0;
+  private correctStreak = 0;
+  private activeDirection: OpenWorldDirection = "north";
 
   private resources: ResourceNodeData[] = createInitialResources();
   private shrines: ShrineNodeData[] = createInitialShrines();
+  private goblins: GoblinNodeData[] = createInitialGoblins();
   private monsters: MonsterNodeData[] = createInitialMonsters();
 
   private nearestPrompt: string | null = null;
   private encounter: ActiveEncounter | null = null;
   private lastMessage =
-    "Explore N/E/S/W! Pull trees, break rocks, clear [?] shrines, and follow the compass to each monster.";
+    "Chapter I begins! Follow the golden quest arrow to defeat 9 Goblins, power up your damage, and face Eco Titan!";
   private fxEvent: WorldFxEvent | null = null;
   private fxSeq = 0;
   private seedCounter = 101;
@@ -96,8 +105,19 @@ export class OpenWorldEngine {
     return this.shrines;
   }
 
+  public getGoblins(): readonly GoblinNodeData[] {
+    return this.goblins;
+  }
+
   public getMonsters(): readonly MonsterNodeData[] {
     return this.monsters;
+  }
+
+  public getAttackDamage(direction?: OpenWorldDirection): number {
+    const dirShrinesCleared = direction
+      ? this.shrines.filter((s) => s.direction === direction && s.cleared).length
+      : 0;
+    return 25 + this.correctStreak * 5 + dirShrinesCleared * 5;
   }
 
   private emit(): void {
@@ -118,11 +138,74 @@ export class OpenWorldEngine {
     this.fxEvent = { seq: this.fxSeq, kind, x, y, text, color };
   }
 
+  private resolveActiveDirection(): OpenWorldDirection {
+    const currentBoss = this.monsters.find(
+      (m) => m.direction === this.activeDirection
+    );
+    if (currentBoss && !currentBoss.defeated) {
+      return this.activeDirection;
+    }
+    const nextDir = CHAPTER_ORDER.find((dir) => {
+      const m = this.monsters.find((mon) => mon.direction === dir);
+      return m && !m.defeated;
+    });
+    if (nextDir) {
+      this.activeDirection = nextDir;
+    }
+    return this.activeDirection;
+  }
+
+  private buildChapterProgress(dir: OpenWorldDirection): ChapterProgress {
+    const meta = DIRECTION_META[dir];
+    const dirGoblins = this.goblins.filter((g) => g.direction === dir);
+    const goblinsDefeated = dirGoblins.filter((g) => g.defeated).length;
+    const boss = this.monsters.find((m) => m.direction === dir)!;
+
+    let storylineText = meta.chapterOpening;
+    if (boss.defeated) {
+      storylineText = `${boss.boss.name} has been vanquished! ${meta.title} is at peace.`;
+    } else if (goblinsDefeated >= dirGoblins.length) {
+      storylineText = `All 9 Goblins defeated! Step 10/10: ${boss.storyIntro}`;
+    } else {
+      const nextGoblin = dirGoblins
+        .filter((g) => !g.defeated)
+        .sort((a, b) => a.stepIndex - b.stepIndex)[0];
+      if (nextGoblin) {
+        storylineText = `Quest ${nextGoblin.stepIndex}/10 · ${nextGoblin.storyBeat}`;
+      }
+    }
+
+    return {
+      direction: dir,
+      title: meta.chapterTitle,
+      subjectLabel: meta.subjectLabel,
+      color: meta.color,
+      bossName: boss.boss.name,
+      bossId: boss.id,
+      goblinsDefeated,
+      totalGoblins: dirGoblins.length,
+      bossDefeated: boss.defeated,
+      storylineText,
+    };
+  }
+
   private buildSnapshot(): OpenWorldSnapshot {
+    const activeDir = this.resolveActiveDirection();
     const compass = computeCompassReadings(this.heroX, this.heroY, this.monsters);
     const nearestMonster = compass.find((c) => !c.defeated) ?? null;
     const shrinesCleared = this.shrines.filter((s) => s.cleared).length;
+    const goblinsDefeated = this.goblins.filter((g) => g.defeated).length;
     const monstersDefeated = this.monsters.filter((m) => m.defeated).length;
+    const chapters = CHAPTER_ORDER.map((dir) => this.buildChapterProgress(dir));
+    const activeChapter =
+      chapters.find((c) => c.direction === activeDir) ?? chapters[0]!;
+    const questTarget = computeQuestTarget(
+      this.heroX,
+      this.heroY,
+      this.goblins,
+      this.monsters,
+      activeDir
+    );
 
     return {
       heroX: this.heroX,
@@ -134,10 +217,18 @@ export class OpenWorldEngine {
       stone: this.stone,
       shrinesCleared,
       totalShrines: this.shrines.length,
-      monstersDefeated,
-      totalMonsters: this.monsters.length,
       treesPulled: this.treesPulled,
       rocksCleared: this.rocksCleared,
+      goblinsDefeated,
+      totalGoblins: this.goblins.length,
+      monstersDefeated,
+      totalMonsters: this.monsters.length,
+      correctAnswers: this.correctAnswers,
+      correctStreak: this.correctStreak,
+      attackDamage: this.getAttackDamage(activeDir),
+      activeChapter,
+      chapters,
+      questTarget,
       nearestPrompt: this.nearestPrompt,
       compass,
       nearestMonster,
@@ -146,6 +237,15 @@ export class OpenWorldEngine {
       fxEvent: this.fxEvent,
       victory: monstersDefeated >= this.monsters.length,
     };
+  }
+
+  public selectChapter(direction: OpenWorldDirection): void {
+    const boss = this.monsters.find((m) => m.direction === direction);
+    if (!boss || boss.defeated) return;
+    this.activeDirection = direction;
+    const meta = DIRECTION_META[direction];
+    this.lastMessage = `Quest switched to ${meta.chapterTitle}. Follow the golden arrow!`;
+    this.emit();
   }
 
   public updateHeroPosition(x: number, y: number, nearestPrompt: string | null): void {
@@ -229,25 +329,62 @@ export class OpenWorldEngine {
     return true;
   }
 
+  public openGoblin(id: string): boolean {
+    if (this.encounter) return false;
+    const goblin = this.goblins.find((g) => g.id === id);
+    if (!goblin || goblin.defeated) return false;
+
+    this.activeDirection = goblin.direction;
+    const meta = DIRECTION_META[goblin.direction];
+    questSfx.blockPop(false);
+    this.encounter = {
+      sourceKind: "goblin",
+      sourceId: goblin.id,
+      direction: goblin.direction,
+      title: `Goblin Ambush · Question ${goblin.stepIndex}/10`,
+      subtitle: `${meta.chapterTitle} · ${goblin.name} · Power: ${this.getAttackDamage(goblin.direction)} DMG`,
+      storyBeat: goblin.storyBeat,
+      question: this.nextQuestion(goblin.subject, "easy"),
+      goblinId: goblin.id,
+      currentDamage: this.getAttackDamage(goblin.direction),
+    };
+    this.lastMessage = `${goblin.name} blocks the path! Answer correctly to slay it and boost your damage.`;
+    this.emit();
+    return true;
+  }
+
   public openMonster(id: string): boolean {
     if (this.encounter) return false;
     const monster = this.monsters.find((m) => m.id === id);
     if (!monster || monster.defeated) return false;
 
+    this.activeDirection = monster.direction;
     const meta = DIRECTION_META[monster.direction];
+    const dmg = this.getAttackDamage(monster.direction);
     questSfx.bossRoar();
     this.encounter = {
       sourceKind: "monster",
       sourceId: monster.id,
       direction: monster.direction,
-      title: `Battle: ${monster.boss.name}`,
-      subtitle: `${monster.direction.toUpperCase()} · ${meta.title} · HP ${monster.hp}/${monster.maxHp}`,
-      question: this.nextQuestion(monster.subject, monster.hp <= 25 ? "hard" : "easy"),
+      title: `Boss Battle (10/10): ${monster.boss.name}`,
+      subtitle: `${meta.chapterTitle} · Boss HP ${monster.hp}/${monster.maxHp} · Your Strike: ${dmg} DMG`,
+      storyBeat: monster.storyIntro,
+      question: this.nextQuestion(monster.subject, monster.hp <= 30 ? "hard" : "easy"),
       monsterId: monster.id,
+      bossHp: monster.hp,
+      bossMaxHp: monster.maxHp,
+      currentDamage: dmg,
     };
-    this.lastMessage = `Engaged ${monster.boss.name} in the ${monster.direction}!`;
+    this.lastMessage = `Boss Fight! ${monster.boss.name} appears (${dmg} DMG per correct answer)!`;
     this.emit();
     return true;
+  }
+
+  public challengeBossNow(direction?: OpenWorldDirection): boolean {
+    const dir = direction ?? this.resolveActiveDirection();
+    const monster = this.monsters.find((m) => m.direction === dir && !m.defeated);
+    if (!monster) return false;
+    return this.openMonster(monster.id);
   }
 
   public answerEncounter(selectedIndex: number): {
@@ -264,14 +401,17 @@ export class OpenWorldEngine {
 
     if (active.sourceKind === "tree" || active.sourceKind === "rock") {
       if (correct) {
+        this.correctAnswers += 1;
+        this.correctStreak += 1;
         questSfx.heal();
         if (active.sourceKind === "tree") this.wood += 3;
         else this.stone += 3;
         this.hearts = Math.min(this.maxHearts, this.hearts + 1);
-        this.lastMessage = `Correct! Bonus +3 ${
+        this.lastMessage = `Correct! +3 ${
           active.sourceKind === "tree" ? "Wood" : "Stone"
-        } and +1 Heart restored.`;
+        }, +1 Heart, and Attack Power +5 (now ${this.getAttackDamage(active.direction)} DMG)!`;
       } else {
+        this.correctStreak = 0;
         questSfx.wrongCounter();
         this.lastMessage = `Not quite! ${active.question.explanation}`;
       }
@@ -284,11 +424,14 @@ export class OpenWorldEngine {
       const shrine = this.shrines.find((s) => s.id === active.sourceId);
       if (correct && shrine) {
         shrine.cleared = true;
+        this.correctAnswers += 1;
+        this.correctStreak += 1;
         this.hearts = Math.min(this.maxHearts, this.hearts + 1);
         questSfx.questChime();
         this.pushFx("shrine", shrine.x, shrine.y, "SHRINE AWAKENED!", "#fde047");
-        this.lastMessage = `${shrine.label} cleared! +1 Heart & ${shrine.direction.toUpperCase()} monster weakened.`;
+        this.lastMessage = `${shrine.label} cleared! +1 Heart & Attack Power boosted to ${this.getAttackDamage(shrine.direction)} DMG.`;
       } else {
+        this.correctStreak = 0;
         questSfx.wrongCounter();
         this.lastMessage = `Shrine stays sealed: ${active.question.explanation}`;
       }
@@ -297,7 +440,68 @@ export class OpenWorldEngine {
       return { correct, monsterDefeated: false, continueMonster: false };
     }
 
-    // Monster encounter
+    if (active.sourceKind === "goblin") {
+      const goblin = this.goblins.find((g) => g.id === active.goblinId);
+      if (!goblin) {
+        this.encounter = null;
+        this.emit();
+        return { correct: false, monsterDefeated: false, continueMonster: false };
+      }
+
+      if (correct) {
+        goblin.defeated = true;
+        this.correctAnswers += 1;
+        this.correctStreak += 1;
+        this.encounter = null;
+        const newDmg = this.getAttackDamage(goblin.direction);
+        questSfx.hitVillain(true);
+        this.pushFx(
+          "goblin",
+          goblin.x,
+          goblin.y,
+          `SLAIN! (${newDmg} DMG)`,
+          "#86efac"
+        );
+        const remainingInChapter = this.goblins.filter(
+          (g) => g.direction === goblin.direction && !g.defeated
+        ).length;
+        this.lastMessage =
+          remainingInChapter === 0
+            ? `★ ${goblin.name} slain! All 9 Goblins cleared — Boss Battle (10/10) unlocked with ${newDmg} DMG!`
+            : `★ ${goblin.name} slain! Streak ${this.correctStreak} → Attack Power is now ${newDmg} DMG!`;
+        this.emit();
+        return { correct: true, monsterDefeated: false, continueMonster: false };
+      }
+
+      // Wrong answer vs goblin
+      this.correctStreak = 0;
+      this.hearts = Math.max(0, this.hearts - 1);
+      questSfx.heroHurt();
+      this.pushFx("hurt", this.heroX, this.heroY, "-1 HEART", "#f87171");
+
+      if (this.hearts <= 0) {
+        this.hearts = this.maxHearts;
+        this.heroX = SPAWN_X;
+        this.heroY = SPAWN_Y;
+        this.encounter = null;
+        this.lastMessage =
+          "Out of hearts! Returned to Sanctuary Camp with full health.";
+        this.emit();
+        return { correct: false, monsterDefeated: false, continueMonster: false };
+      }
+
+      this.encounter = {
+        ...active,
+        subtitle: `${DIRECTION_META[goblin.direction].chapterTitle} · ${goblin.name} · Power: ${this.getAttackDamage(goblin.direction)} DMG`,
+        question: this.nextQuestion(goblin.subject, "easy"),
+        currentDamage: this.getAttackDamage(goblin.direction),
+      };
+      this.lastMessage = `Missed! Streak reset. ${active.question.explanation}`;
+      this.emit();
+      return { correct: false, monsterDefeated: false, continueMonster: true };
+    }
+
+    // Monster (Boss) encounter
     const monster = this.monsters.find((m) => m.id === active.monsterId);
     if (!monster) {
       this.encounter = null;
@@ -306,19 +510,28 @@ export class OpenWorldEngine {
     }
 
     if (correct) {
-      const dirShrinesCleared = this.shrines.filter(
-        (s) => s.direction === monster.direction && s.cleared
-      ).length;
-      const damage = 20 + dirShrinesCleared * 5;
+      this.correctAnswers += 1;
+      this.correctStreak += 1;
+      const damage = this.getAttackDamage(monster.direction);
       monster.hp = Math.max(0, monster.hp - damage);
-      questSfx.hitVillain(dirShrinesCleared > 0);
+      questSfx.hitVillain(damage >= 35);
 
       if (monster.hp <= 0) {
         monster.defeated = true;
         this.encounter = null;
         questSfx.bossDefeat();
-        this.pushFx("defeat", monster.x, monster.y, `★ ${monster.boss.name} DEFEATED!`, "#fde047");
-        this.lastMessage = `★ ${monster.boss.name} defeated in the ${monster.direction.toUpperCase()}!`;
+        this.pushFx(
+          "defeat",
+          monster.x,
+          monster.y,
+          `★ ${monster.boss.name} DEFEATED!`,
+          "#fde047"
+        );
+        const nextDir = this.resolveActiveDirection();
+        const allCleared = this.monsters.every((m) => m.defeated);
+        this.lastMessage = allCleared
+          ? `★ ${monster.boss.name} defeated! All 4 Realm Bosses vanquished!`
+          : `★ ${monster.boss.name} defeated! Next quest: ${DIRECTION_META[nextDir].chapterTitle}!`;
         this.emit();
         return { correct: true, monsterDefeated: true, continueMonster: false };
       }
@@ -327,17 +540,22 @@ export class OpenWorldEngine {
 
       // Queue next combat question
       const meta = DIRECTION_META[monster.direction];
+      const nextDmg = this.getAttackDamage(monster.direction);
       this.encounter = {
         ...active,
-        subtitle: `${monster.direction.toUpperCase()} · ${meta.title} · HP ${monster.hp}/${monster.maxHp}`,
-        question: this.nextQuestion(monster.subject, monster.hp <= 25 ? "hard" : "easy"),
+        subtitle: `${meta.chapterTitle} · Boss HP ${monster.hp}/${monster.maxHp} · Your Strike: ${nextDmg} DMG`,
+        question: this.nextQuestion(monster.subject, monster.hp <= 30 ? "hard" : "easy"),
+        bossHp: monster.hp,
+        bossMaxHp: monster.maxHp,
+        currentDamage: nextDmg,
       };
-      this.lastMessage = `Direct hit! -${damage} HP to ${monster.boss.name} (${monster.hp}/${monster.maxHp} left).`;
+      this.lastMessage = `Direct hit! -${damage} HP to ${monster.boss.name} (${monster.hp}/${monster.maxHp} left). Next strike: ${nextDmg} DMG!`;
       this.emit();
       return { correct: true, monsterDefeated: false, continueMonster: true };
     }
 
-    // Wrong answer vs monster
+    // Wrong answer vs boss
+    this.correctStreak = 0;
     this.hearts = Math.max(0, this.hearts - 1);
     questSfx.heroHurt();
     this.pushFx("hurt", this.heroX, this.heroY, "-1 HEART", "#f87171");
@@ -354,12 +572,16 @@ export class OpenWorldEngine {
     }
 
     const meta = DIRECTION_META[monster.direction];
+    const nextDmg = this.getAttackDamage(monster.direction);
     this.encounter = {
       ...active,
-      subtitle: `${monster.direction.toUpperCase()} · ${meta.title} · HP ${monster.hp}/${monster.maxHp}`,
+      subtitle: `${meta.chapterTitle} · Boss HP ${monster.hp}/${monster.maxHp} · Your Strike: ${nextDmg} DMG`,
       question: this.nextQuestion(monster.subject, "easy"),
+      bossHp: monster.hp,
+      bossMaxHp: monster.maxHp,
+      currentDamage: nextDmg,
     };
-    this.lastMessage = `Missed! ${active.question.explanation}`;
+    this.lastMessage = `Missed! Streak reset to 0. ${active.question.explanation}`;
     this.emit();
     return { correct: false, monsterDefeated: false, continueMonster: true };
   }
@@ -378,13 +600,17 @@ export class OpenWorldEngine {
     this.stone = 0;
     this.treesPulled = 0;
     this.rocksCleared = 0;
+    this.correctAnswers = 0;
+    this.correctStreak = 0;
+    this.activeDirection = "north";
     this.resources = createInitialResources();
     this.shrines = createInitialShrines();
+    this.goblins = createInitialGoblins();
     this.monsters = createInitialMonsters();
     this.nearestPrompt = null;
     this.encounter = null;
     this.lastMessage =
-      "New expedition started! Explore N/E/S/W, gather trees & rocks, clear shrines, and defeat all 4 monsters.";
+      "New expedition started! Follow the golden quest arrow to slay Goblins (1–9) and defeat all 4 Bosses!";
     this.emit();
   }
 }

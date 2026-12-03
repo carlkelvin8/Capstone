@@ -15,7 +15,7 @@ describe("Cinematic character selection",()=>{
   it("cycles through heroes and saves only the confirmed character through the existing action",async()=>{
     render(<CharacterSelectionPage characters={characters} initialSelectedId="character-0" hasActiveAssessmentSession={false}/>);
     fireEvent.click(screen.getByRole("button",{name:"Previous character"}));
-    expect(screen.getByRole("heading",{name:"Scholar"})).toBeTruthy();
+    expect(screen.getByRole("heading",{name:"Carl Manahan"})).toBeTruthy();
     fireEvent.click(screen.getByRole("button",{name:"Next character"}));
     expect(screen.getByRole("heading",{name:"Swordsman"})).toBeTruthy();
     fireEvent.click(screen.getByRole("button",{name:"Next character"}));

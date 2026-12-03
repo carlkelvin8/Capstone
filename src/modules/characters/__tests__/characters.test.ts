@@ -25,10 +25,11 @@ describe("Playable Characters Roster, Assets & Fairness", () => {
     "archer",
     "healer",
     "scholar",
+    "carl-manahan",
   ];
 
-  it("registers all 5 playable characters with valid manifests and PNG assets on disk", () => {
-    expect(ALL_PLAYABLE_CHARACTERS).toHaveLength(5);
+  it("registers all 6 playable characters with valid manifests and PNG assets on disk", () => {
+    expect(ALL_PLAYABLE_CHARACTERS).toHaveLength(6);
 
     for (const slug of expectedSlugs) {
       const char = PLAYABLE_CHARACTER_REGISTRY[slug];

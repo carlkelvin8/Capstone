@@ -23,7 +23,14 @@ const INTERACT_RADIUS = 88;
 type InteractTarget =
   | { kind: "tree" | "rock"; id: string; label: string; dist: number; x: number; y: number }
   | { kind: "shrine"; id: string; label: string; dist: number; x: number; y: number }
+  | { kind: "goblin"; id: string; label: string; dist: number; x: number; y: number }
   | { kind: "monster"; id: string; label: string; dist: number; x: number; y: number };
+
+interface GoblinVisual {
+  sprite: Phaser.GameObjects.Image;
+  ring: Phaser.GameObjects.Image;
+  badge: Phaser.GameObjects.Text;
+}
 
 interface MonsterVisual {
   sprite: Phaser.GameObjects.Sprite;
@@ -53,6 +60,7 @@ export class OpenWorldScene extends Phaser.Scene {
   private resourceSprites = new Map<string, Phaser.GameObjects.Image>();
   private resourceAuras = new Map<string, Phaser.GameObjects.Image>();
   private shrineVisuals = new Map<string, ShrineVisual>();
+  private goblinVisuals = new Map<string, GoblinVisual>();
   private monsterVisuals = new Map<string, MonsterVisual>();
 
   private rotatingRings: Phaser.GameObjects.Image[] = [];
@@ -101,6 +109,10 @@ export class OpenWorldScene extends Phaser.Scene {
     }
     if (target.kind === "shrine") {
       this.cfg.engine.openShrine(target.id);
+      return;
+    }
+    if (target.kind === "goblin") {
+      this.cfg.engine.openGoblin(target.id);
       return;
     }
     if (target.kind === "monster") {
@@ -332,6 +344,55 @@ export class OpenWorldScene extends Phaser.Scene {
       });
 
       this.shrineVisuals.set(shrine.id, { sprite, beam, ring });
+    }
+
+    // Storyline Goblin Creeps (Q1-Q9 per chapter)
+    const initialQuestTargetId = this.cfg.engine.getState().questTarget?.targetId;
+    for (const goblin of this.cfg.engine.getGoblins()) {
+      const isQuestTarget = goblin.id === initialQuestTargetId;
+      const ring = this.add
+        .image(goblin.x, goblin.y + 14, "ow-magic-ring")
+        .setTint(0xfde047)
+        .setScale(0.42, 0.24)
+        .setAlpha(0.85)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(goblin.y - 2)
+        .setVisible(isQuestTarget);
+      this.rotatingRings.push(ring);
+
+      const sprite = this.add
+        .image(goblin.x, goblin.y, "ow-goblin")
+        .setDepth(goblin.y)
+        .setInteractive({ useHandCursor: true });
+
+      this.tweens.add({
+        targets: sprite,
+        y: goblin.y - 4,
+        duration: 950 + (goblin.stepIndex % 4) * 140,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
+
+      const badge = this.add
+        .text(goblin.x, goblin.y - 30, `Q${goblin.stepIndex}`, {
+          fontFamily: "monospace",
+          fontSize: "10px",
+          fontStyle: "bold",
+          color: "#fef08a",
+          backgroundColor: "#0f172ae0",
+          padding: { x: 4, y: 1 },
+        })
+        .setOrigin(0.5)
+        .setDepth(goblin.y + 5);
+
+      sprite.on("pointerdown", () => {
+        if (this.nearestTarget?.id === goblin.id) {
+          this.triggerInteract();
+        }
+      });
+
+      this.goblinVisuals.set(goblin.id, { sprite, ring, badge });
     }
 
     // Directional Boss Monsters on Elemental Arena Daises
@@ -691,6 +752,22 @@ export class OpenWorldScene extends Phaser.Scene {
       }
     }
 
+    // Sync goblin creeps
+    const activeQuestId = snap.questTarget?.targetId;
+    for (const goblin of this.cfg.engine.getGoblins()) {
+      const vis = this.goblinVisuals.get(goblin.id);
+      if (!vis) continue;
+      if (goblin.defeated) {
+        vis.sprite.setVisible(false);
+        vis.ring.setVisible(false);
+        vis.badge.setVisible(false);
+      } else {
+        vis.sprite.setVisible(true).setAlpha(1);
+        vis.badge.setVisible(true);
+        vis.ring.setVisible(goblin.id === activeQuestId);
+      }
+    }
+
     // Sync monsters & in-world HP bars
     for (const monster of this.cfg.engine.getMonsters()) {
       const vis = this.monsterVisuals.get(monster.id);
@@ -759,6 +836,23 @@ export class OpenWorldScene extends Phaser.Scene {
         .setDepth(WORLD_HEIGHT + 72);
       burst.explode(isDefeat ? 36 : 18);
       this.time.delayedCall(800, () => burst.destroy());
+      return;
+    }
+
+    if (evt.kind === "goblin") {
+      this.cameras.main.shake(150, 0.005);
+      const burst = this.add
+        .particles(evt.x, evt.y, "ow-spark", {
+          speed: { min: 55, max: 165 },
+          scale: { start: 1.1, end: 0 },
+          tint: [0x86efac, 0xfde047, 0xffffff],
+          lifespan: 450,
+          blendMode: "ADD",
+          emitting: false,
+        })
+        .setDepth(WORLD_HEIGHT + 72);
+      burst.explode(18);
+      this.time.delayedCall(500, () => burst.destroy());
       return;
     }
 
@@ -892,6 +986,40 @@ export class OpenWorldScene extends Phaser.Scene {
         g.fillStyle(0xffffff, 0.9);
         g.fillCircle(80 + Math.cos(a + 0.39) * 65, 80 + Math.sin(a + 0.39) * 65, 3);
       }
+    });
+
+    // Goblin Creep Sprite
+    make("ow-goblin", 48, 48, (g) => {
+      // Shadow
+      g.fillStyle(0x020617, 0.45);
+      g.fillEllipse(24, 42, 26, 8);
+      // Leather tunic body
+      g.fillStyle(0x78350f, 1);
+      g.fillRoundedRect(16, 22, 16, 16, 4);
+      g.fillStyle(0x92400e, 1);
+      g.fillRect(18, 24, 12, 4);
+      // Pointy ears
+      g.fillStyle(0x4d7c0f, 1);
+      g.fillTriangle(8, 16, 16, 13, 16, 20);
+      g.fillTriangle(40, 16, 32, 13, 32, 20);
+      // Goblin head
+      g.fillStyle(0x65a30d, 1);
+      g.fillCircle(24, 16, 9);
+      // Glowing yellow eyes
+      g.fillStyle(0xfef08a, 1);
+      g.fillCircle(20, 15, 2.2);
+      g.fillCircle(28, 15, 2.2);
+      g.fillStyle(0x020617, 1);
+      g.fillCircle(20, 15, 1);
+      g.fillCircle(28, 15, 1);
+      // Grin
+      g.fillStyle(0xfefce8, 1);
+      g.fillRect(20, 19, 8, 2);
+      // Wooden club
+      g.fillStyle(0x57361a, 1);
+      g.fillRoundedRect(33, 18, 5, 16, 2);
+      g.fillStyle(0x9ca3af, 1);
+      g.fillCircle(35.5, 18, 3);
     });
 
     // Camera Vignette
@@ -1190,20 +1318,29 @@ export class OpenWorldScene extends Phaser.Scene {
       this.nearestTarget ? this.nearestTarget.label : null
     );
 
-    // Orbiting monster compass arrow
-    const nearestMonster = this.cfg.engine.getState().nearestMonster;
-    if (nearestMonster) {
-      const orbitDist = 60;
-      const ax = this.hero.x + Math.cos(nearestMonster.angleRad) * orbitDist;
-      const ay = this.hero.y + Math.sin(nearestMonster.angleRad) * orbitDist;
-      this.compassGlow.setVisible(true).setPosition(ax, ay);
+    // Orbiting quest navigation arrow (guides to next Goblin Q1-Q9 or Boss Q10)
+    const questTarget = this.cfg.engine.getState().questTarget;
+    if (questTarget) {
+      const orbitDist = 64;
+      const ax = this.hero.x + Math.cos(questTarget.angleRad) * orbitDist;
+      const ay = this.hero.y + Math.sin(questTarget.angleRad) * orbitDist;
+      const isBossTarget = questTarget.kind === "monster";
+      this.compassGlow
+        .setVisible(true)
+        .setTint(isBossTarget ? 0xf87171 : 0xfbbf24)
+        .setPosition(ax, ay);
       this.compassArrow
         .setVisible(true)
+        .setFillStyle(isBossTarget ? 0xf87171 : 0xfde047, 0.98)
         .setPosition(ax, ay)
-        .setRotation(nearestMonster.angleRad);
+        .setRotation(questTarget.angleRad);
       this.compassLabel
         .setVisible(true)
-        .setText(`${nearestMonster.arrow} ${nearestMonster.distanceMeters}m`)
+        .setText(
+          `${questTarget.arrow} ${
+            isBossTarget ? "BOSS" : `Q${questTarget.stepNumber}/10`
+          } · ${questTarget.distanceMeters}m`
+        )
         .setPosition(ax, ay + 20);
     } else {
       this.compassGlow.setVisible(false);
@@ -1241,6 +1378,21 @@ export class OpenWorldScene extends Phaser.Scene {
           dist,
           x: shrine.x,
           y: shrine.y,
+        };
+      }
+    }
+
+    for (const goblin of this.cfg.engine.getGoblins()) {
+      if (goblin.defeated) continue;
+      const dist = Math.hypot(goblin.x - hx, goblin.y - hy);
+      if (dist <= INTERACT_RADIUS && (!best || dist < best.dist)) {
+        best = {
+          kind: "goblin",
+          id: goblin.id,
+          label: `Battle ${goblin.name}`,
+          dist,
+          x: goblin.x,
+          y: goblin.y,
         };
       }
     }

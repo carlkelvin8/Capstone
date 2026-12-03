@@ -308,7 +308,7 @@
 }
 .rpg-menu-character {
   position:absolute;
-  right:7%;
+  right:18%;
   top:165px;
   bottom:auto;
   transform:none;
@@ -623,7 +623,7 @@ html[data-rpg-paused="true"] .rpg-vortex-star {
   color:#e3d09b
 }
 .rpg-character-roster {
-  max-width:850px;
+  max-width:980px;
   margin:0 auto!important;
   gap:10px
 }

@@ -9,8 +9,6 @@ const STUDENT_NAV: NavItem[] = [
   { href: STUDENT_ROUTES.home, label: "Home" },
   { href: "/student/modules", label: "Modules" },
   { href: STUDENT_ROUTES.worlds, label: "Play" },
-  { href: STUDENT_ROUTES.skyRun, label: "Sky Run" },
-  { href: STUDENT_ROUTES.openWorld, label: "Open World" },
   { href: "/student/characters", label: "Hero" },
   { href: STUDENT_ROUTES.progress, label: "My Progress" },
 ];
