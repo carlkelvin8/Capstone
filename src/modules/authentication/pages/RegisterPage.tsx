@@ -1,20 +1,18 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
+import { AuthShell } from "../components/AuthShell";
 import { RegisterForm } from "../components/RegisterForm";
 
 export function RegisterPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle>Create a QuestLearn account</CardTitle>
-          <CardDescription>
-            New accounts start with the student role. Teachers and administrators are provisioned by an administrator.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <RegisterForm />
-        </CardContent>
-      </Card>
-    </div>
+    <AuthShell
+      mode="register"
+      title="Create your account"
+      subtitle="Join as a student and start your first quest in minutes."
+    >
+      <RegisterForm />
+      <p className="auth-roles">
+        New accounts start with the student role. Teachers and administrators
+        are provisioned by an administrator.
+      </p>
+    </AuthShell>
   );
 }

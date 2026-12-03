@@ -58,7 +58,8 @@ export function PhaserGameContainer({ payload, bus }: PhaserGameContainerProps) 
           new PreloadScene(
             payload.tiledMapPath,
             bus,
-            payload.selectedCharacter
+            payload.selectedCharacter,
+            payload.subjectName
           ),
           new WorldScene(payload, bus),
         ],
@@ -67,7 +68,9 @@ export function PhaserGameContainer({ payload, bus }: PhaserGameContainerProps) 
       gameRef.current = game;
     }
 
-    void mountPhaser();
+    void mountPhaser().catch(() => {
+      if (!cancelled) bus.emit("world:error", { message: "The game could not load. Refresh the page to try again." });
+    });
 
     return () => {
       cancelled = true;

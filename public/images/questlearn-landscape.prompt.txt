@@ -1,0 +1,5 @@
+Created with the built-in image_gen tool, then encoded to WebP at quality 85.
+Project asset: public/images/questlearn-landscape.webp
+
+Final generation prompt:
+Create a premium cinematic landscape background for a luxury editorial website about a 2D fantasy learning adventure. Wide panoramic composition, no text, no typography, no characters, no logos. Luminous misty mountain lake at dawn, layered blue slate mountains fading into atmospheric haze, lush dark pine forest framing the extreme edges, ancient stone arch gateway on the distant right shoreline, warm ivory sunlight reflected over still water, subtle tiny meadow flowers. Visually realistic matte-painted environmental concept art, tactile natural rock and foliage detail, restrained colors deep pine #10272b, slate blue #6c8994, mist #b9cbc8, ivory #eee9dc. Quiet generous negative space in upper central sky for oversized editorial headline. Fine film grain, painterly cinematic lighting, believable depth. Horizontal 16:9.

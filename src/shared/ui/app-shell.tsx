@@ -98,10 +98,10 @@ export function AppShell({
 
   if (layout === "sidebar") {
     return (
-      <div className="flex min-h-screen bg-background text-foreground">
+      <div className="flex min-h-screen bg-muted/20 text-foreground">
         <aside
           aria-label={`${portalLabel} sidebar`}
-          className="hidden md:flex w-56 shrink-0 flex-col border-r bg-background"
+          className="flex w-52 shrink-0 flex-col border-r bg-background"
         >
           <div className="flex h-14 items-center border-b px-4">
             <Link
@@ -125,7 +125,7 @@ export function AppShell({
                   className={cn(
                     "rounded-md px-3 py-2 text-sm font-medium transition-colors",
                     active
-                      ? "bg-secondary text-foreground"
+                      ? "bg-primary/10 text-primary"
                       : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                   )}
                 >
@@ -137,44 +137,15 @@ export function AppShell({
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 border-b bg-background">
-            <div className="flex h-14 items-center justify-between px-4 sm:px-6">
-              <div className="md:hidden">
-                <Link
-                  href={navItems[0]?.href ?? "/"}
-                  className="text-sm font-semibold tracking-tight"
-                >
-                  QuestLearn{" "}
-                  <span className="text-muted-foreground">/ {portalLabel}</span>
-                </Link>
-              </div>
-              <div className="hidden md:block" />
+          <header className="border-b bg-background">
+            <div className="flex h-14 items-center justify-between px-5 sm:px-6">
+              <p className="text-xs font-medium text-muted-foreground">
+                {portalLabel} Portal
+              </p>
               {profileMenu}
             </div>
-            <nav
-              aria-label={`${portalLabel} mobile navigation`}
-              className="flex md:hidden items-center gap-1 overflow-x-auto border-t px-4 py-2"
-            >
-              {navItems.map((item) => {
-                const active = isNavActive(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={cn(
-                      "shrink-0 rounded-md px-3 py-1 text-xs font-medium transition-colors",
-                      active
-                        ? "bg-secondary text-foreground"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
           </header>
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+          <main className="w-full flex-1 px-5 py-5 sm:px-7">
             {children}
           </main>
         </div>
@@ -183,9 +154,9 @@ export function AppShell({
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-30 border-b bg-background">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
+    <div className={`${userRole === "student" ? "rpg-app" : ""} flex min-h-screen flex-col bg-background text-foreground`}>
+      <header className="border-b bg-background">
+        <div className="flex h-14 w-full items-center justify-between px-4 sm:px-7">
           <div className="flex items-center gap-6">
             <Link
               href={navItems[0]?.href ?? "/"}
@@ -245,7 +216,7 @@ export function AppShell({
         </nav>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">{children}</main>
+      <main key={pathname} className="rpg-route-content w-full flex-1 px-4 py-5 sm:px-7">{children}</main>
     </div>
   );
 }

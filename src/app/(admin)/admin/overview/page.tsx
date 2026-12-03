@@ -1,7 +1,18 @@
 import { requireRole } from "@/modules/authentication/auth";
 import { AdminOverviewPage } from "@/modules/administrator/pages/AdminOverviewPage";
+import { parsePageParam } from "@/shared/utils/paginate";
 
-export default async function AdminOverviewRoute() {
+interface Props {
+  searchParams: Promise<{ page?: string | string[] }>;
+}
+
+export default async function AdminOverviewRoute({ searchParams }: Props) {
   const session = await requireRole(["admin"]);
-  return <AdminOverviewPage actorRole={session.profile.role} />;
+  const { page } = await searchParams;
+  return (
+    <AdminOverviewPage
+      actorRole={session.profile.role}
+      page={parsePageParam(page)}
+    />
+  );
 }

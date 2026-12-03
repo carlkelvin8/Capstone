@@ -52,6 +52,12 @@ async function requireAuthor() {
   return session!;
 }
 
+function revalidatePortalContentCaches() {
+  revalidatePath("/student", "layout");
+  revalidatePath("/teacher/overview");
+  revalidatePath("/admin/overview");
+}
+
 // --- Secure Educational File Upload ---
 
 export async function uploadEducationalAssetAction(
@@ -187,6 +193,7 @@ export async function saveLearningUnitAction(
 
       revalidatePath(LEARNING_CONTENT_ROUTES.units);
       revalidatePath(LEARNING_CONTENT_ROUTES.unitDetail(id));
+      revalidatePortalContentCaches();
       return okResult({ id });
     }
 
@@ -230,6 +237,7 @@ export async function saveLearningUnitAction(
     });
 
     revalidatePath(LEARNING_CONTENT_ROUTES.units);
+    revalidatePortalContentCaches();
     return okResult({ id: data.id });
   } catch (error) {
     return errResult(error);
@@ -284,6 +292,7 @@ export async function setUnitStatusAction(
 
     revalidatePath(LEARNING_CONTENT_ROUTES.units);
     revalidatePath(LEARNING_CONTENT_ROUTES.unitDetail(id));
+    revalidatePortalContentCaches();
     return okResult({ id });
   } catch (error) {
     return errResult(error);
@@ -379,6 +388,7 @@ export async function saveLessonCmsAction(
 
       revalidatePath(LEARNING_CONTENT_ROUTES.lessons);
       revalidatePath(LEARNING_CONTENT_ROUTES.lessonDetail(id));
+      revalidatePortalContentCaches();
       return okResult({ id });
     }
 
@@ -415,6 +425,7 @@ export async function saveLessonCmsAction(
     }
 
     revalidatePath(LEARNING_CONTENT_ROUTES.lessons);
+    revalidatePortalContentCaches();
     return okResult({ id: data.id });
   } catch (error) {
     return errResult(error);
@@ -464,6 +475,7 @@ export async function setLessonStatusAction(
 
     revalidatePath(LEARNING_CONTENT_ROUTES.lessons);
     revalidatePath(LEARNING_CONTENT_ROUTES.lessonDetail(id));
+    revalidatePortalContentCaches();
     return okResult({ id });
   } catch (error) {
     return errResult(error);
@@ -591,6 +603,7 @@ export async function saveQuestCmsAction(
 
       revalidatePath(LEARNING_CONTENT_ROUTES.quests);
       revalidatePath(LEARNING_CONTENT_ROUTES.questDetail(id));
+      revalidatePortalContentCaches();
       return okResult({ id });
     }
 
@@ -635,6 +648,7 @@ export async function saveQuestCmsAction(
     }
 
     revalidatePath(LEARNING_CONTENT_ROUTES.quests);
+    revalidatePortalContentCaches();
     return okResult({ id: data.id });
   } catch (error) {
     return errResult(error);
@@ -688,6 +702,7 @@ export async function setQuestStatusAction(
 
     revalidatePath(LEARNING_CONTENT_ROUTES.quests);
     revalidatePath(LEARNING_CONTENT_ROUTES.questDetail(id));
+    revalidatePortalContentCaches();
     return okResult({ id });
   } catch (error) {
     return errResult(error);
@@ -847,6 +862,7 @@ export async function saveMiniGameCmsAction(
 
       revalidatePath(LEARNING_CONTENT_ROUTES.miniGames);
       revalidatePath(LEARNING_CONTENT_ROUTES.miniGameDetail(id));
+      revalidatePortalContentCaches();
       return okResult({ id });
     }
 
@@ -882,6 +898,7 @@ export async function saveMiniGameCmsAction(
     }
 
     revalidatePath(LEARNING_CONTENT_ROUTES.miniGames);
+    revalidatePortalContentCaches();
     return okResult({ id: data.id });
   } catch (error) {
     return errResult(error);
@@ -935,6 +952,7 @@ export async function setMiniGameStatusAction(
 
     revalidatePath(LEARNING_CONTENT_ROUTES.miniGames);
     revalidatePath(LEARNING_CONTENT_ROUTES.miniGameDetail(id));
+    revalidatePortalContentCaches();
     return okResult({ id });
   } catch (error) {
     return errResult(error);
@@ -1142,6 +1160,7 @@ export async function saveAssessmentCmsAction(
     if (targetId) {
       revalidatePath(LEARNING_CONTENT_ROUTES.assessmentDetail(targetId));
     }
+    revalidatePortalContentCaches();
 
     return okResult({ id: targetId! });
   } catch (error) {
@@ -1200,6 +1219,7 @@ export async function setAssessmentStatusAction(
 
     revalidatePath(LEARNING_CONTENT_ROUTES.assessments);
     revalidatePath(LEARNING_CONTENT_ROUTES.assessmentDetail(id));
+    revalidatePortalContentCaches();
     return okResult({ id });
   } catch (error) {
     return errResult(error);

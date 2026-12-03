@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { questSfx } from "@/game/audio/sound-effects";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
@@ -92,6 +93,7 @@ export function QuestMentorModal({
       onClose();
       return;
     }
+    questSfx.questChime();
     const next = resolveNextMentorStage({
       ...quest,
       state: quest.state === "available" ? "in_progress" : quest.state,
@@ -120,9 +122,11 @@ export function QuestMentorModal({
       );
 
       if (res.data.questCompletion?.completed) {
+        questSfx.heal();
         setCompletionOutcome(res.data.questCompletion);
         setStage("completed");
       } else {
+        questSfx.questChime();
         const nextStage = resolveNextMentorStage({
           ...quest,
           state: "in_progress",

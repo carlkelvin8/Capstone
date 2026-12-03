@@ -29,6 +29,7 @@ export class BossAnimationController {
   private baseY: number;
   private reducedMotion: boolean;
   private currentState: BossAnimState = "idle";
+  private facingLeft = true;
   private activeTween: Phaser.Tweens.Tween | null = null;
   private resetTimer: Phaser.Time.TimerEvent | null = null;
   private destroyed = false;
@@ -43,6 +44,65 @@ export class BossAnimationController {
     this.reducedMotion = options.reducedMotion ?? false;
 
     this.sprite.setScale(this.baseScale);
+    this.sprite.setFlipX(this.facingLeft);
+  }
+
+  public setFacingLeft(facingLeft: boolean): void {
+    this.facingLeft = facingLeft;
+    if (!this.destroyed && this.sprite.active) {
+      this.sprite.setFlipX(facingLeft);
+    }
+  }
+
+  public faceTarget(targetX: number): void {
+    if (this.currentState === "defeat") return;
+    this.setFacingLeft(targetX < this.baseX);
+  }
+
+  public playReaction(
+    kind: "alert" | "taunt",
+    onComplete?: () => void
+  ): void {
+    if (
+      this.destroyed ||
+      !this.sprite.active ||
+      this.currentState !== "idle"
+    ) {
+      return;
+    }
+    if (this.reducedMotion) {
+      this.sprite.setTint(parseHexColor(this.boss.effectColorHex));
+      this.resetTimer = this.scene.time.delayedCall(220, () => {
+        if (!this.destroyed && this.sprite.active) {
+          this.sprite.clearTint();
+          onComplete?.();
+        }
+      });
+      return;
+    }
+
+    const dir = this.facingLeft ? -1 : 1;
+    this.stopMotion(false);
+    this.sprite.setTint(
+      kind === "alert" ? 0xfef08a : parseHexColor(this.boss.effectColorHex)
+    );
+    this.activeTween = this.scene.tweens.add({
+      targets: this.sprite,
+      x: this.baseX + dir * (kind === "taunt" ? 16 : 8),
+      y: this.baseY - (kind === "taunt" ? 18 : 12),
+      scaleX: this.baseScale * 1.09,
+      scaleY: this.baseScale * 0.92,
+      angle: dir * 5,
+      duration: kind === "taunt" ? 180 : 140,
+      yoyo: true,
+      ease: "Back.Out",
+      onComplete: () => {
+        if (this.destroyed || !this.sprite.active) return;
+        this.sprite.clearTint();
+        this.playState("idle", { force: true });
+        onComplete?.();
+      },
+    });
   }
 
   public getState(): BossAnimState {
@@ -73,21 +133,23 @@ export class BossAnimationController {
     this.applyPoseTextureOrSheet(state);
 
     if (this.reducedMotion) {
+      this.sprite.setVisible(true);
       this.sprite.setScale(this.baseScale);
       this.sprite.setAngle(0);
       this.sprite.clearTint();
       if (state === "defeat") {
-        this.sprite.setAlpha(0.3);
+        this.sprite.setAlpha(0);
+        this.sprite.setVisible(false);
         options?.onComplete?.();
         return;
       }
       if (state === "hurt") {
-        this.sprite.setTint(0xfde047);
+        this.sprite.setTint(0xff2a55);
       } else if (state === "attack") {
         this.sprite.setTint(parseHexColor(this.boss.effectColorHex));
       }
       if (state !== "idle") {
-        this.resetTimer = this.scene.time.delayedCall(220, () => {
+        this.resetTimer = this.scene.time.delayedCall(260, () => {
           if (this.destroyed || !this.sprite.active) return;
           this.sprite.clearTint();
           options?.onComplete?.();
@@ -96,14 +158,22 @@ export class BossAnimationController {
       return;
     }
 
+    const dir = this.facingLeft ? -1 : 1;
+
     switch (state) {
       case "idle": {
+        this.sprite.setVisible(true);
         this.sprite.setAlpha(1);
+        this.sprite.setAngle(-2 * dir);
+        this.sprite.setPosition(this.baseX, this.baseY);
+        this.sprite.setScale(this.baseScale * 1.03, this.baseScale * 0.97);
         this.activeTween = this.scene.tweens.add({
           targets: this.sprite,
-          y: this.baseY - 6,
-          scaleY: this.baseScale * 1.02,
-          duration: 1100,
+          y: this.baseY - 10,
+          angle: 2.2 * dir,
+          scaleX: this.baseScale * 0.97,
+          scaleY: this.baseScale * 1.05,
+          duration: 860,
           yoyo: true,
           repeat: -1,
           ease: "Sine.InOut",
@@ -111,18 +181,23 @@ export class BossAnimationController {
         break;
       }
       case "attack": {
+        this.sprite.setVisible(true);
+        this.sprite.setAlpha(1);
         this.sprite.setTint(parseHexColor(this.boss.effectColorHex));
         this.activeTween = this.scene.tweens.add({
           targets: this.sprite,
-          x: this.baseX - 28,
-          scaleX: this.baseScale * 1.06,
-          scaleY: this.baseScale * 1.06,
-          duration: 180,
+          x: this.baseX + dir * 44,
+          y: this.baseY - 12,
+          angle: dir * 10,
+          scaleX: this.baseScale * 1.15,
+          scaleY: this.baseScale * 1.15,
+          duration: 210,
           yoyo: true,
-          ease: "Power2.Out",
+          ease: "Back.Out",
           onComplete: () => {
             if (this.destroyed || !this.sprite.active) return;
-            this.sprite.x = this.baseX;
+            this.sprite.setPosition(this.baseX, this.baseY);
+            this.sprite.setAngle(0);
             this.sprite.setScale(this.baseScale);
             this.sprite.clearTint();
             options?.onComplete?.();
@@ -131,18 +206,33 @@ export class BossAnimationController {
         break;
       }
       case "hurt": {
-        this.sprite.setTint(0xfef08a);
+        this.sprite.setVisible(true);
+        this.sprite.setAlpha(1);
+        if (typeof this.sprite.setTintFill === "function") {
+          this.sprite.setTintFill(0xffffff);
+        } else {
+          this.sprite.setTint(0xff2a55);
+        }
+        this.resetTimer = this.scene.time.delayedCall(75, () => {
+          if (this.destroyed || !this.sprite.active) return;
+          this.sprite.setTint(0xff3b5c);
+        });
+        this.sprite.setScale(this.baseScale * 0.82, this.baseScale * 1.18);
         this.activeTween = this.scene.tweens.add({
           targets: this.sprite,
-          x: this.baseX + 12,
-          angle: 4,
-          duration: 85,
+          x: this.baseX - dir * 30,
+          y: this.baseY - 14,
+          angle: -dir * 14,
+          scaleX: this.baseScale * 1.06,
+          scaleY: this.baseScale * 0.92,
+          duration: 95,
           yoyo: true,
           repeat: 2,
-          ease: "Sine.InOut",
+          ease: "Quad.Out",
           onComplete: () => {
             if (this.destroyed || !this.sprite.active) return;
-            this.sprite.x = this.baseX;
+            this.sprite.setPosition(this.baseX, this.baseY);
+            this.sprite.setScale(this.baseScale);
             this.sprite.setAngle(0);
             this.sprite.clearTint();
             options?.onComplete?.();
@@ -151,18 +241,49 @@ export class BossAnimationController {
         break;
       }
       case "defeat": {
-        this.sprite.setTint(0xcbd5e1);
+        this.sprite.setVisible(true);
+        this.sprite.setTint(0xff3b5c);
+        // Stage 1: Rapid boss overload shudder + flash
         this.activeTween = this.scene.tweens.add({
           targets: this.sprite,
-          y: this.baseY - 14,
-          alpha: 0.25,
-          scaleX: this.baseScale * 0.88,
-          scaleY: this.baseScale * 0.88,
-          duration: 620,
-          ease: "Sine.Out",
+          x: this.baseX + 18,
+          angle: 11,
+          scaleX: this.baseScale * 1.08,
+          scaleY: this.baseScale * 0.92,
+          duration: 75,
+          yoyo: true,
+          repeat: 5,
+          ease: "Sine.InOut",
+          onYoyo: () => {
+            if (!this.destroyed && this.sprite.active) {
+              this.sprite.setTint(0xfef08a);
+            }
+          },
+          onRepeat: () => {
+            if (!this.destroyed && this.sprite.active) {
+              this.sprite.setTint(0xff3b5c);
+            }
+          },
           onComplete: () => {
             if (this.destroyed || !this.sprite.active) return;
-            options?.onComplete?.();
+            // Stage 2: Classic Mario/2D Boss topple, spin-fall & vanish!
+            this.sprite.setTint(0x94a3b8);
+            this.activeTween = this.scene.tweens.add({
+              targets: this.sprite,
+              x: this.baseX + 26,
+              y: this.baseY + 28,
+              angle: 96,
+              alpha: 0,
+              scaleX: this.baseScale * 1.12,
+              scaleY: this.baseScale * 0.16,
+              duration: 560,
+              ease: "Back.In",
+              onComplete: () => {
+                if (this.destroyed || !this.sprite.active) return;
+                this.sprite.setVisible(false);
+                options?.onComplete?.();
+              },
+            });
           },
         });
         break;

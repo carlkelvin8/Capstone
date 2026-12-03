@@ -1,6 +1,7 @@
 export const STUDENT_ROUTES = {
   home: "/student/home",
   worlds: "/student/worlds",
+  skyRun: "/student/sky-run",
   worldDetail: (id: string) => `/student/worlds/${id}`,
   playWorld: (worldId: string) => `/student/play/${worldId}`,
   progress: "/student/progress",

@@ -91,6 +91,45 @@ export class BattleEffectsController {
   ): void {
     const useSprite = Boolean(textureKey && this.scene.textures.exists(textureKey));
 
+    // Glowing 2D X-Slash cross + expanding shockwave ring
+    const slashX = this.scene.add.graphics().setDepth(27);
+    slashX.lineStyle(5, 0xffffff, 1);
+    slashX.lineBetween(x - 26, y - 26, x + 26, y + 26);
+    slashX.lineBetween(x + 26, y - 26, x - 26, y + 26);
+    slashX.lineStyle(9, color, 0.55);
+    slashX.lineBetween(x - 26, y - 26, x + 26, y + 26);
+    slashX.lineBetween(x + 26, y - 26, x - 26, y + 26);
+    this.trackedObjects.add(slashX);
+    this.scene.tweens.add({
+      targets: slashX,
+      scaleX: 1.35,
+      scaleY: 1.35,
+      alpha: 0,
+      duration: 260,
+      ease: "Quad.Out",
+      onComplete: () => {
+        this.trackedObjects.delete(slashX);
+        if (slashX.active) slashX.destroy();
+      },
+    });
+
+    const ring = this.scene.add
+      .circle(x, y, 14, 0xffffff, 0)
+      .setStrokeStyle(3.5, color, 0.95)
+      .setDepth(26.5);
+    this.trackedObjects.add(ring);
+    this.scene.tweens.add({
+      targets: ring,
+      scale: 2.8,
+      alpha: 0,
+      duration: 340,
+      ease: "Cubic.Out",
+      onComplete: () => {
+        this.trackedObjects.delete(ring);
+        if (ring.active) ring.destroy();
+      },
+    });
+
     for (let i = 0; i < MAX_PARTICLES_PER_BURST; i += 1) {
       const angle = (Math.PI * 2 * i) / MAX_PARTICLES_PER_BURST;
       const dist = 28 + (i % 3) * 14;

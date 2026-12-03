@@ -118,6 +118,7 @@ const FOREIGN_KEY_MAP: Record<
   },
   student_quest_progress: {
     quest: { table: "quests", fkCol: "quest_id" },
+    student: { table: "profiles", fkCol: "student_id" },
   },
   student_character_selections: {
     character: { table: "playable_characters", fkCol: "character_id" },
@@ -547,6 +548,10 @@ class SqliteQueryBuilder {
           if (tableCols.has("awarded_at") && !item.awarded_at) item.awarded_at = now;
           if (tableCols.has("enrolled_at") && !item.enrolled_at) item.enrolled_at = now;
           if (tableCols.has("attempted_at") && !item.attempted_at) item.attempted_at = now;
+          // PostgreSQL supplies this default; mirror it in the local adapter.
+          if (this.table === "student_lesson_completions" && !item.completed_at) {
+            item.completed_at = now;
+          }
 
           const cols = Object.keys(item).filter((k) => tableCols.has(k));
           const safeCols = cols.map(assertSafeIdent);

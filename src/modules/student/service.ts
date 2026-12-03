@@ -120,7 +120,11 @@ export async function getAuthorizedStudentWorldDetail(
     worldId: world.id,
   });
 
-  const { units, quests } = await fetchWorldUnitsAndQuests(studentId, world.id);
+  const { units, quests } = await fetchWorldUnitsAndQuests(
+    studentId,
+    world.id,
+    world.subject_id ?? null
+  );
   const subj = world.subject as unknown as { name?: string } | null;
 
   return {

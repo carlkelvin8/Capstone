@@ -1,0 +1,911 @@
+/* Every value is smoothly interpolated from document scroll + 2.5D camera rig; scrolling back reverses the story. */
+.cinematic-landing {
+  --cam-x: 0;
+  --cam-y: 0;
+  --scroll-speed: 0;
+}
+
+.landing-game-particles {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 6;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+.cinematic-landing [data-landing-reveal] {
+  opacity: calc(0.06 + var(--scroll-reveal, 1) * 0.94);
+  transform: perspective(1000px)
+    translate3d(0, calc((1 - var(--scroll-reveal, 1)) * 54px), 0)
+    rotateX(calc((1 - var(--scroll-reveal, 1)) * 9deg))
+    scale(calc(0.952 + var(--scroll-reveal, 1) * 0.048));
+  transform-origin: center bottom;
+  translate: none !important;
+  transition: none;
+  will-change: transform, opacity;
+}
+
+.cinematic-landing [data-landing-reveal]:not([data-in-view="true"]) {
+  opacity: calc(0.06 + var(--scroll-reveal, 1) * 0.94);
+}
+
+.landing-reading-progress {
+  height: 3px;
+  background: linear-gradient(90deg, #a5d9e8, #e8d89e 52%, #ddc2f5);
+  box-shadow:
+    0 0 18px rgba(232, 216, 158, 0.72),
+    0 0 6px rgba(165, 217, 232, 0.65);
+  will-change: transform;
+}
+
+/* Hero 2.5D Canyon Gate Dive & Multi-Plane Camera Rig */
+.editorial-landscape {
+  transform: translate3d(
+      calc(var(--cam-x, 0) * -18px),
+      calc(var(--hero-depth, 0) * 145px + var(--cam-y, 0) * -12px),
+      0
+    )
+    scale(calc(1.05 + var(--hero-depth, 0) * 0.2));
+  will-change: transform;
+}
+
+.editorial-hero-title {
+  transform: perspective(1100px)
+    translate3d(
+      calc(var(--cam-x, 0) * 12px),
+      calc(var(--hero-depth, 0) * -130px + var(--cam-y, 0) * 8px),
+      0
+    )
+    rotateX(calc(var(--hero-depth, 0) * 14deg))
+    scale(calc(1 - var(--hero-depth, 0) * 0.07));
+  opacity: calc(1 - var(--hero-depth, 0) * 0.9);
+  will-change: transform, opacity;
+}
+
+.editorial-hero-title h1 span {
+  transform: translate3d(
+    calc(var(--hero-depth, 0) * 68px + var(--cam-x, 0) * 10px),
+    calc(var(--hero-depth, 0) * 14px),
+    0
+  );
+  will-change: transform;
+}
+
+.editorial-foreground {
+  transform: translate3d(
+      calc(var(--cam-x, 0) * 24px),
+      calc(var(--hero-depth, 0) * -86px),
+      0
+    )
+    scale(calc(1 + var(--hero-depth, 0) * 0.28));
+  will-change: transform;
+}
+
+.editorial-ridge-left {
+  transform: translate3d(calc(var(--hero-depth, 0) * -120px), 0, 0);
+  transform-origin: left bottom;
+  will-change: transform;
+}
+
+.editorial-ridge-right {
+  transform: translate3d(calc(var(--hero-depth, 0) * 120px), 0, 0);
+  transform-origin: right bottom;
+  will-change: transform;
+}
+
+/* Prologue Sticky Chapter — Grimoire Awakening */
+.landing-prologue {
+  display: block;
+  height: 235svh;
+  min-height: 0;
+  max-width: none;
+  padding: 0;
+  --chapter-progress: 0;
+}
+
+.landing-prologue-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 650px;
+  display: grid;
+  grid-template-columns: 1.4fr 0.6fr;
+  align-items: center;
+  gap: 50px;
+  padding: 80px 8%;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse at calc(78% + var(--cam-x, 0) * 4%) 58%,
+    rgba(72, 124, 114, calc(0.18 + var(--chapter-progress) * 0.3)),
+    transparent 60%
+  );
+}
+
+.landing-prologue-copy h2 > span {
+  display: block;
+  transform-origin: left bottom;
+  will-change: transform, opacity;
+}
+
+.landing-prologue-copy h2 > span:nth-child(1) {
+  --line-p: clamp(0, calc(var(--chapter-progress) * 3.5), 1);
+  opacity: calc(0.1 + var(--line-p) * 0.9);
+  transform: perspective(900px)
+    translate3d(calc((1 - var(--line-p)) * -24px), calc((1 - var(--line-p)) * 34px), 0)
+    rotateX(calc((1 - var(--line-p)) * 16deg));
+}
+
+.landing-prologue-copy h2 > span:nth-child(2) {
+  --line-p: clamp(0, calc((var(--chapter-progress) - 0.17) * 3.5), 1);
+  opacity: calc(0.1 + var(--line-p) * 0.9);
+  transform: perspective(900px)
+    translate3d(calc((1 - var(--line-p)) * -24px), calc((1 - var(--line-p)) * 36px), 0)
+    rotateX(calc((1 - var(--line-p)) * 16deg));
+}
+
+.landing-prologue-copy h2 > span:nth-child(3) {
+  --line-p: clamp(0, calc((var(--chapter-progress) - 0.34) * 3.5), 1);
+  opacity: calc(0.1 + var(--line-p) * 0.9);
+  transform: perspective(900px)
+    translate3d(calc((1 - var(--line-p)) * -24px), calc((1 - var(--line-p)) * 38px), 0)
+    rotateX(calc((1 - var(--line-p)) * 16deg));
+}
+
+.landing-prologue-copy > p:last-child {
+  --body-p: clamp(0, calc((var(--chapter-progress) - 0.46) * 3.2), 1);
+  opacity: calc(0.08 + var(--body-p) * 0.92);
+  transform: translate3d(0, calc((1 - var(--body-p)) * 34px), 0);
+}
+
+.landing-prologue-stage .landing-prologue-art {
+  transform: translate3d(
+      calc(var(--cam-x, 0) * 18px),
+      calc(96px - var(--chapter-progress) * 176px + var(--cam-y, 0) * 12px),
+      0
+    )
+    rotate(calc(var(--scroll-velocity, 0) * -2.8deg))
+    scale(calc(0.74 + var(--chapter-progress) * 0.42));
+  will-change: transform;
+}
+
+.landing-prologue-stage .landing-orbit-one {
+  animation: none;
+  transform: rotate(calc(var(--chapter-progress) * 210deg))
+    scale(calc(0.84 + var(--chapter-progress) * 0.24));
+  box-shadow: 0 0 calc(16px + var(--chapter-progress) * 28px) rgba(209, 196, 147, 0.16);
+}
+
+.landing-prologue-stage .landing-orbit-two {
+  animation: none;
+  transform: rotate(calc(35deg - var(--chapter-progress) * 240deg))
+    scale(calc(0.86 + var(--chapter-progress) * 0.2));
+}
+
+.landing-prologue-stage .landing-orbit-glyph {
+  transform: rotate(calc(var(--chapter-progress) * -95deg))
+    scale(calc(0.75 + var(--chapter-progress) * 0.45));
+  opacity: calc(0.4 + var(--chapter-progress) * 0.6);
+  will-change: transform, opacity;
+}
+
+.landing-prologue-stage .rune-a {
+  animation: none;
+  transform: translate3d(
+      calc((0.5 - var(--chapter-progress)) * -58px + var(--cam-x, 0) * -14px),
+      calc((0.5 - var(--chapter-progress)) * 54px),
+      0
+    )
+    rotate(calc((var(--chapter-progress) - 0.5) * -28deg))
+    scale(calc(0.78 + var(--chapter-progress) * 0.36));
+}
+
+.landing-prologue-stage .rune-b {
+  animation: none;
+  transform: translate3d(
+      calc((0.5 - var(--chapter-progress)) * 62px + var(--cam-x, 0) * 14px),
+      calc((0.5 - var(--chapter-progress)) * -48px),
+      0
+    )
+    rotate(calc((var(--chapter-progress) - 0.5) * 26deg))
+    scale(calc(0.78 + var(--chapter-progress) * 0.36));
+}
+
+.landing-prologue-stage .rune-c {
+  animation: none;
+  transform: translate3d(
+      calc(var(--cam-x, 0) * 10px),
+      calc((0.5 - var(--chapter-progress)) * -58px),
+      0
+    )
+    rotate(calc((var(--chapter-progress) - 0.5) * 34deg))
+    scale(calc(0.78 + var(--chapter-progress) * 0.36));
+}
+
+.landing-prologue-stage .landing-prologue-art > img {
+  animation: none;
+  filter: drop-shadow(
+    0 calc(20px + var(--chapter-progress) * 18px) 48px rgba(144, 185, 173, 0.34)
+  );
+}
+
+.landing-prologue-stage .landing-section-index {
+  bottom: 45px;
+  left: 8%;
+}
+
+.landing-chapter-line {
+  position: absolute;
+  bottom: 45px;
+  left: 50%;
+  right: 8%;
+  height: 1px;
+  background: #a8c0b733;
+}
+
+.landing-chapter-line > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #a5d9e8, #ece5c8);
+  box-shadow: 0 0 12px rgba(236, 229, 200, 0.65);
+  transform: scaleX(var(--chapter-progress));
+  transform-origin: left;
+  will-change: transform;
+}
+
+/* 3-World Seamless 2.5D Game Portal Stage */
+.landing-journey {
+  height: 490svh;
+  --journey-progress: 0;
+  --journey-warp: 0;
+}
+
+.landing-portal-bloom {
+  position: absolute;
+  inset: -10%;
+  z-index: 3;
+  pointer-events: none;
+  opacity: calc(var(--journey-warp, 0) * 0.42);
+  background: radial-gradient(
+    circle at 58% 50%,
+    rgba(238, 233, 220, 0.42) 0%,
+    rgba(165, 217, 232, 0.18) 34%,
+    transparent 68%
+  );
+  transform: scale(calc(0.85 + var(--journey-warp, 0) * 0.35));
+  will-change: transform, opacity;
+}
+
+.landing-world-track {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform: none !important;
+  will-change: auto;
+}
+
+.landing-world {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: var(--realm-alpha, 1);
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.landing-world[data-focused="true"] {
+  pointer-events: auto;
+  z-index: 2;
+}
+
+.landing-world .editorial-realm-image {
+  transform: translate3d(
+      calc(var(--realm-depth, 0) * -6.5vw + var(--cam-x, 0) * -16px),
+      calc(var(--realm-depth, 0) * -18px + var(--cam-y, 0) * -10px),
+      0
+    )
+    scale(calc(1.08 + var(--realm-depth, 0) * 0.13 + var(--realm-warp, 0) * 0.05));
+  will-change: transform;
+}
+
+.landing-world .landing-world-word {
+  transform: translate3d(
+    calc(
+      (0.5 - var(--realm-act, 1)) * 110px - var(--realm-depth, 0) * 125px +
+        var(--cam-x, 0) * -12px
+    ),
+    calc(var(--realm-depth, 0) * -26px),
+    0
+  );
+  opacity: calc(0.05 + var(--realm-act, 1) * 0.11);
+  will-change: transform, opacity;
+}
+
+.landing-world .landing-world-glyph {
+  transform: translate3d(
+      calc((0.5 - var(--realm-act, 1)) * -64px + var(--cam-x, 0) * 18px),
+      calc((0.5 - var(--realm-act, 1)) * 42px + var(--cam-y, 0) * -12px),
+      0
+    )
+    rotate(calc((var(--realm-act, 1) - 0.5) * 32deg))
+    scale(calc(0.84 + var(--realm-act, 1) * 0.26));
+  opacity: calc(0.08 + var(--realm-act, 1) * 0.22);
+  will-change: transform, opacity;
+}
+
+.landing-world-copy {
+  transition: none;
+  transform: translate3d(
+    calc(var(--cam-x, 0) * 8px),
+    calc(var(--realm-depth, 0) * -38px),
+    0
+  );
+  will-change: transform;
+}
+
+.landing-world[data-focused="false"] .landing-world-copy {
+  opacity: 1;
+  translate: none;
+}
+
+/* Staggered Intra-Realm Storytelling Copy & RPG Quest Milestones */
+.landing-story-kicker {
+  --p: clamp(0, calc(var(--realm-act, 1) * 3.8), 1);
+  opacity: calc(0.12 + var(--p) * 0.88);
+  transform: translate3d(calc((1 - var(--p)) * -14px), calc((1 - var(--p)) * 18px), 0);
+}
+
+.landing-story-title {
+  --p: clamp(0, calc((var(--realm-act, 1) - 0.04) * 3.2), 1);
+  opacity: calc(0.08 + var(--p) * 0.92);
+  transform: perspective(950px)
+    translate3d(0, calc((1 - var(--p)) * 38px), 0)
+    rotateX(calc((1 - var(--p)) * 13deg))
+    scale(calc(0.94 + var(--p) * 0.06));
+  transform-origin: left bottom;
+  will-change: transform, opacity;
+}
+
+.landing-story-line {
+  --p: clamp(0, calc((var(--realm-act, 1) - 0.14) * 3.3), 1);
+  opacity: calc(0.08 + var(--p) * 0.92);
+  transform: translate3d(0, calc((1 - var(--p)) * 26px), 0);
+}
+
+.landing-story-desc {
+  --p: clamp(0, calc((var(--realm-act, 1) - 0.22) * 3.3), 1);
+  opacity: calc(0.08 + var(--p) * 0.92);
+  transform: translate3d(0, calc((1 - var(--p)) * 24px), 0);
+}
+
+.landing-realm-beats {
+  position: relative;
+  list-style: none;
+  margin: 22px 0 6px;
+  padding: 0 0 0 16px;
+  border-left: 1px solid rgba(220, 225, 216, 0.18);
+  display: grid;
+  gap: 9px;
+  max-width: 340px;
+}
+
+.landing-realm-beats::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--world-light);
+  box-shadow: 0 0 10px var(--world-light);
+  transform: scaleY(clamp(0, calc((var(--realm-act, 1) - 0.22) * 1.45), 1));
+  transform-origin: top;
+  will-change: transform;
+}
+
+.landing-realm-beat {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font: 12px/1.4 var(--font-landing-sans), sans-serif;
+  color: #dbe6df;
+  will-change: transform, opacity;
+}
+
+.landing-realm-beat > span {
+  font: 9.5px var(--font-mono);
+  color: var(--world-light);
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--world-light) 46%, transparent);
+  background: color-mix(in srgb, var(--world-light) 14%, transparent);
+  box-shadow: 0 0 calc(var(--bp, 0) * 12px)
+    color-mix(in srgb, var(--world-light) 38%, transparent);
+}
+
+.landing-realm-beat-0 {
+  --bp: clamp(0, calc((var(--realm-act, 1) - 0.25) * 3.8), 1);
+  opacity: calc(0.16 + var(--bp) * 0.84);
+  transform: translate3d(calc((1 - var(--bp)) * 24px), 0, 0);
+}
+
+.landing-realm-beat-1 {
+  --bp: clamp(0, calc((var(--realm-act, 1) - 0.43) * 3.8), 1);
+  opacity: calc(0.16 + var(--bp) * 0.84);
+  transform: translate3d(calc((1 - var(--bp)) * 24px), 0, 0);
+}
+
+.landing-realm-beat-2 {
+  --bp: clamp(0, calc((var(--realm-act, 1) - 0.6) * 3.8), 1);
+  opacity: calc(0.16 + var(--bp) * 0.84);
+  transform: translate3d(calc((1 - var(--bp)) * 24px), 0, 0);
+}
+
+.landing-story-cta {
+  --p: clamp(0, calc((var(--realm-act, 1) - 0.34) * 3), 1);
+  opacity: calc(0.2 + var(--p) * 0.8);
+}
+
+/* Guardian Boss Awakening, Double Sacred Halo, Orbiting Wisps & Lake Ripple */
+.landing-guardian {
+  transition: none;
+  transform: translate3d(
+    calc(
+      (1 - var(--realm-act, 1)) * 52px - var(--realm-depth, 0) * 68px +
+        var(--cam-x, 0) * 22px
+    ),
+    calc(
+      (1 - var(--realm-act, 1)) * 46px + var(--realm-depth, 0) * -28px +
+        var(--cam-y, 0) * 14px
+    ),
+    0
+  );
+  will-change: transform;
+}
+
+.landing-guardian-halo {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: min(340px, 31vw);
+  height: min(340px, 31vw);
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, var(--world-light) 42%, transparent);
+  box-shadow:
+    0 0 75px color-mix(in srgb, var(--world-light) 22%, transparent),
+    inset 0 0 48px color-mix(in srgb, var(--world-light) 14%, transparent);
+  transform: rotate(calc(var(--realm-act, 1) * 195deg))
+    scale(calc(0.76 + var(--realm-act, 1) * 0.3));
+  opacity: calc(0.15 + var(--realm-act, 1) * 0.82);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.landing-guardian-halo::after {
+  content: "";
+  position: absolute;
+  inset: 14%;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--world-light) 26%, transparent);
+  transform: rotate(calc(var(--realm-act, 1) * -320deg));
+}
+
+.landing-guardian-sprite {
+  position: relative;
+  z-index: 2;
+  animation: landing-guardian-breathe 4.8s ease-in-out infinite !important;
+  transform: rotate(calc(var(--scroll-velocity, 0) * 2.2deg))
+    scale(
+      calc(0.84 + var(--realm-act, 1) * 0.19 + var(--scroll-speed, 0) * 0.025)
+    );
+  filter: drop-shadow(0 26px 40px #041a24bb)
+    drop-shadow(
+      0 0 calc(var(--realm-act, 1) * 26px)
+        color-mix(in srgb, var(--world-light) 34%, transparent)
+    );
+  will-change: transform;
+}
+
+@keyframes landing-guardian-breathe {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -12px;
+  }
+}
+
+.landing-guardian > img.landing-guardian-wisp,
+.landing-guardian-wisp {
+  position: absolute;
+  width: 28px !important;
+  max-width: 28px !important;
+  height: 28px !important;
+  z-index: 3;
+  image-rendering: pixelated;
+  pointer-events: none;
+  opacity: calc(0.22 + var(--realm-act, 1) * 0.72);
+  filter: drop-shadow(0 0 12px var(--world-light));
+}
+
+.landing-guardian > img.landing-guardian-wisp.wisp-right,
+.landing-guardian-wisp.wisp-right {
+  width: 22px !important;
+  max-width: 22px !important;
+  height: 22px !important;
+}
+
+.landing-guardian-wisp.wisp-left {
+  left: 9%;
+  top: 24%;
+  transform: translate3d(
+      calc((0.5 - var(--realm-act, 1)) * -44px + var(--cam-x, 0) * -12px),
+      calc((0.5 - var(--realm-act, 1)) * 46px),
+      0
+    )
+    scale(calc(0.75 + var(--realm-act, 1) * 0.4));
+}
+
+.landing-guardian-wisp.wisp-right {
+  right: 9%;
+  top: 15%;
+  transform: translate3d(
+      calc((0.5 - var(--realm-act, 1)) * 44px + var(--cam-x, 0) * 12px),
+      calc((0.5 - var(--realm-act, 1)) * -42px),
+      0
+    )
+    scale(calc(0.75 + var(--realm-act, 1) * 0.4));
+}
+
+.landing-guardian-reflection {
+  display: block;
+  width: calc(54% + var(--realm-act, 1) * 16%);
+  height: 18px;
+  margin: -6px auto 6px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse,
+    color-mix(in srgb, var(--world-light) 44%, transparent),
+    transparent 72%
+  );
+  filter: blur(4px);
+  opacity: calc(0.25 + var(--realm-act, 1) * 0.7);
+}
+
+.landing-stop {
+  position: relative;
+  border-bottom-color: rgba(197, 208, 186, 0.22);
+}
+
+.landing-stop-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.landing-stop-bar > em {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--world-light, #ecd69c), #f6e7b8);
+  box-shadow: 0 0 10px #ecd69c;
+  transform: scaleX(var(--stop-fill, 0));
+  transform-origin: left;
+  will-change: transform;
+}
+
+/* Heroes Section — Interactive Character-Select Summoning Stage */
+.landing-hero-display {
+  transform: translate3d(
+    calc(var(--cam-x, 0) * 16px),
+    calc(var(--scene-scroll, 0) * -95px + var(--cam-y, 0) * 10px),
+    0
+  );
+  will-change: transform;
+}
+
+.landing-hero-light::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 310px;
+  height: 310px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, var(--hero-accent) 36%, transparent);
+  transform: rotate(calc(var(--scene-scroll, 0) * 180deg))
+    scale(calc(0.92 + (1 - var(--scene-scroll, 0)) * 0.08));
+  pointer-events: none;
+}
+
+.landing-hero-ghost {
+  transform: translate3d(
+    calc(var(--scene-scroll, 0) * 95px + var(--cam-x, 0) * -18px),
+    0,
+    0
+  );
+  will-change: transform;
+}
+
+/* Quest Story Vertical Timeline Spine & Game-Action Step Scrubbing */
+.landing-quest-story {
+  --story-progress: 0;
+}
+
+.landing-story-steps {
+  position: relative;
+}
+
+.landing-story-rail {
+  position: absolute;
+  left: 0;
+  top: 28px;
+  bottom: 28px;
+  width: 2px;
+  background: rgba(25, 51, 57, 0.14);
+  pointer-events: none;
+}
+
+.landing-story-rail > i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(180deg, #1d4a52, #3c7b84);
+  box-shadow: 0 0 12px rgba(43, 90, 97, 0.45);
+  transform: scaleY(var(--story-progress, 0));
+  transform-origin: top;
+  will-change: transform;
+}
+
+.landing-story-steps article {
+  --step-p: 1;
+  padding-left: 34px;
+}
+
+.landing-story-steps article .landing-story-number {
+  display: inline-block;
+  transform: translate3d(calc((1 - var(--step-p, 1)) * -18px), 0, 0)
+    scale(calc(0.86 + var(--step-p, 1) * 0.14));
+  opacity: calc(0.3 + var(--step-p, 1) * 0.7);
+  will-change: transform, opacity;
+}
+
+.landing-story-steps article > img {
+  transform: translate3d(
+      calc((1 - var(--step-p, 1)) * 96px + var(--cam-x, 0) * 8px),
+      calc((1 - var(--step-p, 1)) * 28px),
+      0
+    )
+    rotate(calc((1 - var(--step-p, 1)) * -14deg))
+    scale(calc(0.82 + var(--step-p, 1) * 0.18));
+  filter: drop-shadow(0 16px 24px rgba(16, 39, 43, 0.18));
+  transition: none;
+  will-change: transform;
+}
+
+.landing-story-steps article:hover img {
+  transform: translate3d(
+      calc((1 - var(--step-p, 1)) * 96px - 12px),
+      -8px,
+      0
+    )
+    rotate(-5deg)
+    scale(1.04);
+}
+
+/* Teacher Astrolabe Seal, Finale Horizon & Footer Curtain Wordmark */
+.landing-teacher-seal {
+  position: relative;
+  transform: translate3d(
+      calc(var(--cam-x, 0) * 14px),
+      calc(var(--scene-scroll, 0) * -105px),
+      0
+    )
+    rotate(calc(-12deg + var(--scene-scroll, 0) * 48deg));
+  box-shadow: 0 0 55px rgba(202, 185, 128, 0.08);
+  will-change: transform;
+}
+
+.landing-finale {
+  background-position: center calc(50% + var(--scene-scroll, 0) * 135px);
+}
+
+.landing-footer-wordmark {
+  transform: translate3d(0, calc((1 - var(--scroll-reveal, 1)) * 48px), 0)
+    scale(calc(0.96 + var(--scroll-reveal, 1) * 0.04));
+  will-change: transform;
+}
+
+@media (max-width: 700px) {
+  .landing-game-particles,
+  .landing-portal-bloom,
+  .landing-hero-light::before {
+    display: none;
+  }
+  .editorial-ridge-left,
+  .editorial-ridge-right {
+    transform: none !important;
+  }
+  .landing-prologue {
+    height: 180svh;
+    padding: 0;
+  }
+  .landing-prologue-stage {
+    grid-template-columns: 1fr;
+    gap: 15px;
+    min-height: 700px;
+    padding: 65px 25px 90px;
+    align-content: center;
+  }
+  .landing-prologue-copy h2 {
+    font-size: clamp(33px, 8vw, 49px);
+    margin-block: 15px;
+  }
+  .landing-prologue-stage .landing-prologue-art {
+    height: 190px;
+    transform: translate3d(
+        0,
+        calc(40px - var(--chapter-progress) * 70px),
+        0
+      )
+      scale(calc(0.8 + var(--chapter-progress) * 0.2));
+  }
+  .landing-prologue-art > img {
+    width: 170px;
+  }
+  .landing-prologue-stage .landing-section-index {
+    left: 25px;
+    bottom: 35px;
+  }
+  .landing-chapter-line {
+    left: 55%;
+    right: 25px;
+    bottom: 35px;
+  }
+  .landing-journey {
+    height: auto;
+  }
+  .landing-world {
+    position: relative;
+    inset: auto;
+    opacity: 1 !important;
+    pointer-events: auto;
+  }
+  .landing-guardian,
+  .landing-world-copy,
+  .landing-story-kicker,
+  .landing-story-title,
+  .landing-story-line,
+  .landing-story-desc,
+  .landing-realm-beat {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .landing-guardian-halo,
+  .landing-guardian-wisp,
+  .landing-realm-beats::before {
+    display: none;
+  }
+  .landing-realm-beats {
+    margin: 18px 0 8px;
+  }
+  .landing-story-rail {
+    display: none;
+  }
+  .landing-story-steps article {
+    padding-left: 0;
+  }
+  .landing-story-steps article > img {
+    transform: translate3d(calc((1 - var(--scroll-reveal, 1)) * 25px), 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-game-particles,
+  .landing-portal-bloom,
+  .landing-hero-light::before,
+  .landing-realm-beats::before {
+    display: none;
+  }
+  .editorial-ridge-left,
+  .editorial-ridge-right {
+    transform: none !important;
+  }
+  .landing-prologue {
+    height: auto;
+  }
+  .landing-prologue-stage {
+    position: relative;
+    height: auto;
+    min-height: 700px;
+  }
+  .landing-prologue-copy h2 > span,
+  .landing-prologue-copy > p:last-child,
+  .cinematic-landing [data-landing-reveal],
+  .cinematic-landing [data-landing-reveal]:not([data-in-view="true"]) {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .landing-prologue-stage .landing-prologue-art,
+  .landing-guardian,
+  .landing-guardian-sprite,
+  .landing-world-copy,
+  .landing-story-kicker,
+  .landing-story-title,
+  .landing-story-line,
+  .landing-story-desc,
+  .landing-realm-beat,
+  .landing-story-steps article > img,
+  .landing-story-steps article .landing-story-number,
+  .landing-teacher-seal,
+  .landing-hero-ghost,
+  .landing-footer-wordmark {
+    opacity: 1 !important;
+    transform: none !important;
+    translate: none !important;
+    animation: none !important;
+  }
+  .landing-world {
+    position: relative;
+    inset: auto;
+    opacity: 1 !important;
+    pointer-events: auto;
+  }
+  .landing-chapter-line,
+  .landing-story-rail,
+  .landing-stop-bar,
+  .landing-guardian-halo {
+    display: none;
+  }
+}
+
+html[data-rpg-paused="true"] .landing-game-particles,
+html[data-rpg-paused="true"] .landing-portal-bloom {
+  display: none;
+}
+html[data-rpg-paused="true"] .landing-prologue {
+  height: auto;
+}
+html[data-rpg-paused="true"] .landing-prologue-stage {
+  position: relative;
+  height: auto;
+  min-height: 700px;
+}
+html[data-rpg-paused="true"] .landing-world {
+  position: relative;
+  inset: auto;
+  opacity: 1 !important;
+  pointer-events: auto;
+}
+html[data-rpg-paused="true"] .cinematic-landing [data-landing-reveal],
+html[data-rpg-paused="true"] .landing-prologue-copy h2 > span,
+html[data-rpg-paused="true"] .landing-prologue-copy > p:last-child,
+html[data-rpg-paused="true"] .landing-prologue-stage .landing-prologue-art,
+html[data-rpg-paused="true"] .landing-guardian,
+html[data-rpg-paused="true"] .landing-guardian-sprite,
+html[data-rpg-paused="true"] .landing-world-copy,
+html[data-rpg-paused="true"] .landing-story-kicker,
+html[data-rpg-paused="true"] .landing-story-title,
+html[data-rpg-paused="true"] .landing-story-line,
+html[data-rpg-paused="true"] .landing-story-desc,
+html[data-rpg-paused="true"] .landing-realm-beat,
+html[data-rpg-paused="true"] .landing-story-steps article > img,
+html[data-rpg-paused="true"] .landing-story-steps article .landing-story-number,
+html[data-rpg-paused="true"] .landing-teacher-seal,
+html[data-rpg-paused="true"] .landing-hero-ghost,
+html[data-rpg-paused="true"] .editorial-ridge-left,
+html[data-rpg-paused="true"] .editorial-ridge-right {
+  opacity: 1 !important;
+  transform: none !important;
+  translate: none !important;
+}

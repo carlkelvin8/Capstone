@@ -1,6 +1,7 @@
 "use client";
 
-import { Pause } from "lucide-react";
+import { Pause, RotateCcw } from "lucide-react";
+import { SfxToggleButton } from "@/game/audio/SfxToggleButton";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import type { InteractionTarget } from "../managers/GameEventBus";
@@ -12,6 +13,7 @@ interface GameHudProps {
   promptTarget: InteractionTarget | null;
   onPause: () => void;
   onInteract: () => void;
+  onResetScene?: () => void;
 }
 
 export function GameHud({
@@ -21,6 +23,7 @@ export function GameHud({
   promptTarget,
   onPause,
   onInteract,
+  onResetScene,
 }: GameHudProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-2.5 text-sm">
@@ -42,6 +45,18 @@ export function GameHud({
               : `${promptTarget.label} [E]`}
           </Button>
         ) : null}
+        {onResetScene ? (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onResetScene}
+            aria-label="Reset scene"
+          >
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            <span>Reset Scene</span>
+          </Button>
+        ) : null}
+        <SfxToggleButton />
         <Button
           variant="outline"
           size="sm"

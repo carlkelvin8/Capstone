@@ -265,9 +265,17 @@ describe("administrator module", () => {
     mockFetchAdminOverviewStats.mockResolvedValue({
       totalStudents: 120,
       totalTeachers: 8,
+      totalAdmins: 2,
       activeClassrooms: 6,
       publishedContentCount: 14,
       recentActivity: [],
+      usersByRole: [
+        { label: "Students", value: 120 },
+        { label: "Teachers", value: 8 },
+        { label: "Admins", value: 2 },
+      ],
+      contentByStatus: [{ label: "Published", value: 14 }],
+      activityTrend: [],
     });
     const overview = await getAdminOverview("admin");
     expect(overview.totalStudents).toBe(120);

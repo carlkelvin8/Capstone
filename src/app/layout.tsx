@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
+import { RpgSplashIntro } from "@/shared/ui/rpg-splash-intro";
+import { RpgSwordCursor } from "@/shared/ui/rpg-sword-cursor";
 import "./globals.css";
 
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-sans",
 });
+const rpgDisplay = localFont({ src: "../../public/fonts/fraunces-semibold.ttf", weight: "600", variable: "--font-rpg", display: "swap" });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
@@ -24,8 +28,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} ${rpgDisplay.variable}`}>
       <body className="min-h-screen bg-background font-sans text-foreground">
+        <RpgSplashIntro />
+        <RpgSwordCursor />
         {children}
       </body>
     </html>

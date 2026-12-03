@@ -42,7 +42,7 @@ export default async function StudentAchievementsRoute() {
       />
       <StudentProgressSubNav />
 
-      <Card>
+      <Card className="rpg-progress-header">
         <CardHeader className="pb-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-base">
@@ -84,7 +84,7 @@ export default async function StudentAchievementsRoute() {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {profile.earnedBadges.map((badge) => (
-              <Card key={badge.id}>
+              <Card key={badge.id} className="rpg-achievement">
                 <CardHeader>
                   <CardTitle className="text-base">{badge.name}</CardTitle>
                   <CardDescription>{badge.description}</CardDescription>
@@ -106,7 +106,7 @@ export default async function StudentAchievementsRoute() {
             {profile.availableBadges
               .filter((b) => !earnedBadgeIds.has(b.id))
               .map((badge) => (
-                <Card key={badge.id} className="bg-muted/20">
+                <Card key={badge.id} className="rpg-achievement-locked bg-muted/20">
                   <CardHeader className="pb-2">
                     <div className="flex items-center justify-between gap-2">
                       <CardTitle className="text-sm">{badge.name}</CardTitle>

@@ -32,7 +32,7 @@ export default async function StudentPlayWorldRoute({ params }: Props) {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <PageHeader
         title={payload.worldTitle}
         description={`${payload.subjectName} — Explore platforms, talk to guides, and complete quests.`}

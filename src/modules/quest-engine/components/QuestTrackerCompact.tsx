@@ -38,7 +38,7 @@ export function QuestTrackerCompact({ quests }: QuestTrackerCompactProps) {
   return (
     <section
       aria-label="Active quest tracker"
-      className="rounded-lg border bg-card px-4 py-2.5 text-xs"
+      className="rpg-objectives rounded-lg border bg-card px-4 py-2.5 text-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">

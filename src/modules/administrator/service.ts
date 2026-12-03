@@ -5,6 +5,7 @@ import type { SecurityAuditLogRecord } from "@/modules/system-security/db";
 import { assertAdminAccess } from "./auth";
 import {
   checkDatabaseHealth,
+  emptyAdminOverviewStats,
   fetchAcademicOverviewCounts,
   fetchAdminOverviewStats,
   fetchAdminUserById,
@@ -36,13 +37,7 @@ export async function getAdminOverview(
 ): Promise<AdminOverviewStats> {
   assertAdminAccess(actorRole);
   if (!isSupabaseConfigured()) {
-    return {
-      totalStudents: 0,
-      totalTeachers: 0,
-      activeClassrooms: 0,
-      publishedContentCount: 0,
-      recentActivity: [],
-    };
+    return emptyAdminOverviewStats();
   }
   return fetchAdminOverviewStats();
 }

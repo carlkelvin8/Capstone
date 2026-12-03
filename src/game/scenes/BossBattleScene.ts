@@ -3,6 +3,7 @@ import type { PlayableCharacterDefinition } from "@/modules/characters/registry"
 import type { BossCharacterDefinition } from "@/modules/bosses/registry";
 import { BossAnimationController } from "../animations/BossAnimationController";
 import { CharacterAnimationController } from "../animations/CharacterAnimationController";
+import { questSfx } from "../audio/sound-effects";
 import { BattleEffectsController } from "../effects/BattleEffectsController";
 
 export interface BossBattleSceneConfig {
@@ -125,6 +126,7 @@ export class BossBattleScene extends Phaser.Scene {
   }
 
   public setReducedMotion(enabled: boolean): void {
+    this.cfg.reducedMotion = enabled;
     this.characterController?.setReducedMotion(enabled);
     this.bossController?.setReducedMotion(enabled);
     this.effectsController?.setReducedMotion(enabled);
@@ -133,6 +135,10 @@ export class BossBattleScene extends Phaser.Scene {
   public playCorrectAnswerEvent(label = "Correct!"): void {
     if (!this.studentSprite || !this.bossSprite) return;
 
+    questSfx.attackLaunch(false);
+    if (this.cfg.character.slug === "healer") {
+      questSfx.heal();
+    }
     this.characterController?.playState("attack", {
       force: true,
       onComplete: () => this.characterController?.playState("idle", { force: true }),
@@ -148,7 +154,9 @@ export class BossBattleScene extends Phaser.Scene {
       label,
     });
 
-    this.time.delayedCall(180, () => {
+    this.time.delayedCall(220, () => {
+      questSfx.hitVillain(false);
+      if (!this.cfg.reducedMotion) this.cameras.main.shake(170, 0.007);
       this.bossController?.playState("hurt", {
         force: true,
         onComplete: () => this.bossController?.playState("idle", { force: true }),
@@ -159,6 +167,7 @@ export class BossBattleScene extends Phaser.Scene {
   public playIncorrectAnswerEvent(label = "Shield Hit"): void {
     if (!this.studentSprite || !this.bossSprite) return;
 
+    questSfx.wrongCounter();
     this.bossController?.playState("attack", {
       force: true,
       onComplete: () => this.bossController?.playState("idle", { force: true }),
@@ -174,7 +183,12 @@ export class BossBattleScene extends Phaser.Scene {
       label,
     });
 
-    this.time.delayedCall(200, () => {
+    this.time.delayedCall(220, () => {
+      questSfx.heroHurt();
+      if (!this.cfg.reducedMotion) {
+        this.cameras.main.flash(160, 255, 55, 65);
+        this.cameras.main.shake(200, 0.01);
+      }
       this.characterController?.playState("hurt", {
         force: true,
         onComplete: () => this.characterController?.playState("idle", { force: true }),
@@ -185,6 +199,7 @@ export class BossBattleScene extends Phaser.Scene {
   public playCompletionEvent(passed: boolean): void {
     if (!this.studentSprite || !this.bossSprite) return;
     if (passed) {
+      questSfx.bossDefeat();
       this.bossController?.playState("defeat", { force: true });
       this.characterController?.playState("victory", { force: true });
       this.effectsController?.playVictoryBurst(
@@ -194,8 +209,12 @@ export class BossBattleScene extends Phaser.Scene {
         `effect-char-${this.cfg.character.slug}`
       );
     } else {
-      this.bossController?.playState("idle", { force: true });
-      this.characterController?.playState("idle", { force: true });
+      questSfx.gameOver();
+      this.bossController?.playState("attack", {
+        force: true,
+        onComplete: () => this.bossController?.playState("idle", { force: true }),
+      });
+      this.characterController?.playState("hurt", { force: true });
     }
   }
 
@@ -222,7 +241,10 @@ export class BossBattleScene extends Phaser.Scene {
     const g = this.add.graphics();
     // Layered twilight sky, distant peaks, and ancient ruins give the duel a
     // strong sense of place while keeping all scenery cheap to render.
-    g.fillGradientStyle(0x101b35, 0x101b35, 0x382f55, 0x382f55, 1);
+    const theme = this.cfg.boss.slug;
+    const skyTop = theme === "eco-titan" ? 0x142c2a : theme === "grammar-wyrm" ? 0x241c39 : 0x101b35;
+    const skyBottom = theme === "eco-titan" ? 0x526e45 : theme === "grammar-wyrm" ? 0x645078 : 0x382f55;
+    g.fillGradientStyle(skyTop, skyTop, skyBottom, skyBottom, 1);
     g.fillRect(0, 0, width, height);
 
     const accent = Number.parseInt(

@@ -2,6 +2,7 @@ import { isSupabaseConfigured } from "@/shared/config/env";
 import type { UserRole } from "@/shared/supabase/types";
 import { assertTeacherAccess } from "./auth";
 import {
+  emptyTeacherWorkspaceSummary,
   fetchTeacherWorkspaceSummary,
   type TeacherWorkspaceSummary,
 } from "./db";
@@ -12,13 +13,7 @@ export async function getTeacherWorkspaceSummary(
 ): Promise<TeacherWorkspaceSummary> {
   assertTeacherAccess(role);
   if (!isSupabaseConfigured()) {
-    return {
-      assignedClassesCount: 0,
-      enrolledStudentsCount: 0,
-      publishedContentCount: 0,
-      averageAssessmentPercent: null,
-      recentActivity: [],
-    };
+    return emptyTeacherWorkspaceSummary();
   }
   return fetchTeacherWorkspaceSummary(teacherId);
 }

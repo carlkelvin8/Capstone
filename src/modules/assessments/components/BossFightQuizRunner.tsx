@@ -5,6 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { ErrorState } from "@/shared/ui/error-state";
+import { SfxToggleButton } from "@/game/audio/SfxToggleButton";
 import { buildBossBattlePresentationConfig } from "@/game/adapters/AssessmentBattleAdapter";
 import {
   PhaserBossArena,
@@ -191,6 +192,15 @@ export function BossFightQuizRunner({
     );
   }
 
+  const arenaConfig = buildBossBattlePresentationConfig({
+    characterSlug: bossBattle.characterSlug,
+    bossSlug: bossBattle.bossSlug,
+    bossName: bossBattle.bossName,
+    bossMaxHp: bossBattle.bossMaxHp,
+    studentMaxHp: bossBattle.studentMaxHp,
+    passingScore: session.passingScore,
+  });
+
   if (finalSummary) {
     return (
       <div
@@ -198,6 +208,7 @@ export function BossFightQuizRunner({
           finalSummary.passed ? "is-victory" : "is-defeat"
         }`}
       >
+        <PhaserBossArena config={arenaConfig} bossHp={bossBattle.bossHp} studentHp={bossBattle.studentHp} latestEvent={latestEvent}/>
         <div className="quest-battle-results__summary rounded-lg border p-4 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-semibold">
@@ -309,14 +320,7 @@ export function BossFightQuizRunner({
     );
   }
 
-  const arenaConfig = buildBossBattlePresentationConfig({
-    characterSlug: bossBattle.characterSlug,
-    bossSlug: bossBattle.bossSlug,
-    bossName: bossBattle.bossName,
-    bossMaxHp: bossBattle.bossMaxHp,
-    studentMaxHp: bossBattle.studentMaxHp,
-    passingScore: session.passingScore,
-  });
+
 
   return (
     <div className="quest-battle-runner space-y-4 text-sm">
@@ -333,14 +337,17 @@ export function BossFightQuizRunner({
             {session.passingScore}%
           </p>
         </div>
-        <Badge
-          variant="outline"
-          className="quest-battle-runner__type capitalize"
-        >
-          {activeQuestion.questionType === "true_false"
-            ? "True or False"
-            : "Multiple Choice"}
-        </Badge>
+        <div className="flex items-center gap-2">
+          <SfxToggleButton />
+          <Badge
+            variant="outline"
+            className="quest-battle-runner__type capitalize"
+          >
+            {activeQuestion.questionType === "true_false"
+              ? "True or False"
+              : "Multiple Choice"}
+          </Badge>
+        </div>
       </div>
 
       {session.resumed && questionIndex > 0 && !stepOutcome ? (
@@ -425,6 +432,7 @@ export function BossFightQuizRunner({
                 <input
                   type="radio"
                   name={`question-${activeQuestion.id}`}
+                  aria-label={optionText}
                   checked={selectedOption === idx}
                   onChange={() => setSelectedOption(idx)}
                   className="sr-only"

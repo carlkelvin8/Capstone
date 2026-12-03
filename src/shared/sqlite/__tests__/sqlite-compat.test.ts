@@ -143,4 +143,26 @@ describe("SQLite Local Compatibility Layer", () => {
     expect(replayData.xpAwarded).toBe(0);
     expect(replayData.totalXp).toBe(100);
   });
+
+  it("records lesson completion timestamps when the caller relies on database defaults", async () => {
+    const client = createSqliteCompatClient();
+    const completion = {
+      student_id: "11111111-1111-4111-8111-111111111103",
+      quest_id: "99999999-9999-4999-8999-999999999905",
+      lesson_id: "99999999-9999-4999-8999-999999999902",
+    };
+    const result = await client.from("student_lesson_completions")
+      .upsert(completion, { onConflict: "student_id,quest_id,lesson_id" });
+    expect(result.error).toBeNull();
+    const stored = await client.from("student_lesson_completions")
+      .select("completed_at").eq("student_id", completion.student_id).maybeSingle();
+    expect(stored.error).toBeNull();
+    expect(Date.parse((stored.data as { completed_at: string }).completed_at)).toBeGreaterThan(0);
+    const repeated = await client.from("student_lesson_completions")
+      .upsert(completion, { onConflict: "student_id,quest_id,lesson_id" });
+    expect(repeated.error).toBeNull();
+    const rows = await client.from("student_lesson_completions")
+      .select("id").eq("student_id", completion.student_id);
+    expect(rows.data).toHaveLength(1);
+  });
 });

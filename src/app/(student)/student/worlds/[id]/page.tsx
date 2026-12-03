@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge } from "@/shared/ui/badge";
+import { QuestTrail } from "@/modules/student/components/QuestTrail";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { EmptyState } from "@/shared/ui/empty-state";
@@ -36,13 +36,26 @@ export default async function StudentWorldDetailRoute({ params }: Props) {
       />
 
       <section className="space-y-3">
-        <h2 className="text-base font-semibold">
-          Learning Units ({detail.units.length})
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold">
+            Learning Units ({detail.units.length})
+          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href="/student/quests">Quests</Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/student/mini-games">Mini-Games</Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/student/assessments">Assessments</Link>
+            </Button>
+          </div>
+        </div>
         {detail.units.length === 0 ? (
           <EmptyState
             title="No learning units published yet"
-            description="Learning units linked to this world will appear here."
+            description="Learning units linked to this world or subject will appear here."
           />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -51,8 +64,30 @@ export default async function StudentWorldDetailRoute({ params }: Props) {
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base">{unit.title}</CardTitle>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="space-y-3">
                   <p className="text-sm text-muted-foreground">{unit.summary}</p>
+                  {unit.lessons.length > 0 ? (
+                    <div className="space-y-1.5 border-t pt-2.5">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Lessons ({unit.lessons.length})
+                      </p>
+                      <ul className="space-y-1 text-xs">
+                        {unit.lessons.map((lesson) => (
+                          <li
+                            key={lesson.id}
+                            className="flex items-center justify-between gap-2 rounded bg-muted/40 px-2.5 py-1.5"
+                          >
+                            <span className="font-medium text-foreground">
+                              {lesson.title}
+                            </span>
+                            <span className="shrink-0 text-muted-foreground">
+                              {lesson.estimatedMinutes} min
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
                 </CardContent>
               </Card>
             ))}
@@ -70,34 +105,7 @@ export default async function StudentWorldDetailRoute({ params }: Props) {
             description="Quests linked to this world will appear here."
           />
         ) : (
-          <div className="divide-y rounded-lg border bg-card">
-            {detail.quests.map((quest) => (
-              <div
-                key={quest.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
-              >
-                <div>
-                  <p className="font-medium">{quest.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {quest.description}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge variant="outline">{quest.xp_reward} XP</Badge>
-                  <Badge
-                    variant={
-                      quest.progressStatus === "completed"
-                        ? "default"
-                        : "secondary"
-                    }
-                    className="capitalize"
-                  >
-                    {quest.progressStatus.replace("_", " ")}
-                  </Badge>
-                </div>
-              </div>
-            ))}
-          </div>
+          <QuestTrail quests={detail.quests} playHref={STUDENT_ROUTES.playWorld(detail.world.id)}/>
         )}
       </section>
     </div>

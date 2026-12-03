@@ -129,7 +129,7 @@ export function PhaserBossArena({
   }, [reducedMotion]);
 
   useEffect(() => {
-    if (!latestEvent || latestEvent.seq === lastEventSeqRef.current) return;
+    if (!latestEvent || !canvasReady || latestEvent.seq === lastEventSeqRef.current) return;
     lastEventSeqRef.current = latestEvent.seq;
 
     if (latestEvent.type === "correct") {
@@ -139,13 +139,13 @@ export function PhaserBossArena({
     } else if (latestEvent.type === "complete") {
       sceneRef.current?.playCompletionEvent(latestEvent.passed);
     }
-  }, [latestEvent]);
+  }, [latestEvent, canvasReady]);
 
   const showStaticFallback = canvasUnavailable || !canvasReady;
 
   return (
     <div
-      className="quest-battle-arena overflow-hidden rounded-xl border bg-slate-950 text-slate-50 shadow-sm"
+      className={`quest-battle-arena boss-theme-${config.boss.slug} overflow-hidden rounded-xl border bg-slate-950 text-slate-50 shadow-sm`}
       data-testid="boss-battle-arena"
       data-character-slug={config.character.slug}
       data-boss-slug={config.boss.slug}
@@ -225,6 +225,7 @@ export function PhaserBossArena({
 
       {/* Interactive Phaser Stage + Accessible Fallback */}
       <div className="quest-battle-arena__stage relative h-72 w-full bg-slate-950 sm:h-[21.25rem]">
+        <div key={config.boss.slug} className="rpg-boss-intro" aria-hidden="true"><span>{config.subjectLabel} guardian</span><strong>{config.bossName}</strong></div>
         <div
           ref={containerRef}
           className="quest-battle-arena__canvas h-full w-full"

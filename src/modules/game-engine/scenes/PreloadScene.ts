@@ -1,4 +1,6 @@
 import * as Phaser from "phaser";
+import { bossForSubject } from "@/game/quest-run/boss-for-subject";
+import type { BossCharacterDefinition } from "@/modules/bosses/registry";
 import {
   getCharacterDefinition,
   type PlayableCharacterDefinition,
@@ -10,14 +12,17 @@ import { AnimationSystem } from "../systems/AnimationSystem";
 export class PreloadScene extends Phaser.Scene {
   private isDestroyed = false;
   private readonly character: PlayableCharacterDefinition;
+  private readonly boss: BossCharacterDefinition;
 
   constructor(
     private readonly mapPath: string,
     private readonly bus: GameEventBus,
-    character?: PlayableCharacterDefinition
+    character?: PlayableCharacterDefinition,
+    subjectName = "Mathematics"
   ) {
     super({ key: "PreloadScene" });
     this.character = character ?? getCharacterDefinition("swordsman");
+    this.boss = bossForSubject(subjectName);
   }
 
   create(): void {
@@ -52,14 +57,35 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   private loadSelectedCharacterAssets(): Promise<void> {
-    // Load ONLY the selected student's character textures (never all 5 characters)
-    const posesToLoad = ["idle", "walk", "jump"] as const;
+    // Load ONLY the selected student's character + assigned subject boss textures
+    const posesToLoad = [
+      "idle",
+      "walk",
+      "jump",
+      "attack",
+      "hurt",
+      "victory",
+    ] as const;
     let queued = 0;
 
     for (const pose of posesToLoad) {
       const key = `${this.character.slug}-${pose}`;
       if (!this.textures.exists(key)) {
         this.load.image(key, this.character.poses[pose]);
+        queued += 1;
+      }
+    }
+
+    const charFxKey = `effect-char-${this.character.slug}`;
+    if (!this.textures.exists(charFxKey)) {
+      this.load.image(charFxKey, this.character.attackStyle.effectTexturePath);
+      queued += 1;
+    }
+
+    for (const pose of ["idle", "attack", "hurt", "defeat"] as const) {
+      const key = `${this.boss.slug}-${pose}`;
+      if (!this.textures.exists(key)) {
+        this.load.image(key, this.boss.poses[pose]);
         queued += 1;
       }
     }
@@ -75,8 +101,21 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   private applyPixelArtFiltering(): void {
-    for (const pose of ["idle", "walk", "jump"] as const) {
+    for (const pose of [
+      "idle",
+      "walk",
+      "jump",
+      "attack",
+      "hurt",
+      "victory",
+    ] as const) {
       const tex = this.textures.get(`${this.character.slug}-${pose}`);
+      if (tex && typeof tex.setFilter === "function") {
+        tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      }
+    }
+    for (const pose of ["idle", "attack", "hurt", "defeat"] as const) {
+      const tex = this.textures.get(`${this.boss.slug}-${pose}`);
       if (tex && typeof tex.setFilter === "function") {
         tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
       }

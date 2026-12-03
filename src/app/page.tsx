@@ -1,12 +1,13 @@
-import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/modules/authentication/auth";
 import { getRoleHomeRoute } from "@/modules/system-security/auth";
-import { LandingExperience } from "./_components/LandingExperience";
+import { CinematicLanding } from "./_components/CinematicLanding";
 
-const displayFont = Bricolage_Grotesque({
-  subsets: ["latin"],
-  weight: ["700", "800"],
+const displayFont = localFont({
+  src: "../../public/fonts/fraunces-semibold.ttf",
+  weight: "600",
   variable: "--font-display",
 });
 
@@ -27,7 +28,7 @@ export default async function HomePage() {
       className={`${displayFont.variable} ${bodyFont.variable}`}
       style={{ fontFamily: "var(--font-landing-sans), var(--font-sans), sans-serif" }}
     >
-      <LandingExperience />
+      <CinematicLanding />
     </main>
   );
 }

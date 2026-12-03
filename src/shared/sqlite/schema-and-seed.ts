@@ -55,6 +55,7 @@ export function getSqliteDb(): DatabaseSync {
     initializeSqliteSchema(db);
   }
   seedLocalDevelopmentData(db);
+  seedAdditionalWorldQuests(db);
 
   DB_INSTANCES.set(dbPath, db);
   return db;
@@ -857,4 +858,329 @@ function seedLocalDevelopmentData(db: DatabaseSync): void {
     "xp_threshold",
     100
   );
+}
+
+function seedAdditionalWorldQuests(db: DatabaseSync): void {
+  const subjRows = db
+    .prepare("SELECT id, name FROM subjects")
+    .all() as Array<{ id: string; name: string }>;
+  const mathSubj = subjRows.find((s) => s.name === "Mathematics")?.id;
+  const sciSubj = subjRows.find((s) => s.name === "Science")?.id;
+  const engSubj = subjRows.find((s) => s.name === "English")?.id;
+  if (!mathSubj || !sciSubj || !engSubj) return;
+
+  // Repair any previously seeded classrooms/modules that used placeholder subject IDs
+  db.prepare("UPDATE classrooms SET subject_id = ? WHERE id = ?").run(
+    sciSubj,
+    "55555555-5555-4555-8555-555555555511"
+  );
+  db.prepare("UPDATE classrooms SET subject_id = ? WHERE id = ?").run(
+    engSubj,
+    "55555555-5555-4555-8555-555555555512"
+  );
+  db.prepare(
+    "UPDATE learning_modules SET subject_id = ? WHERE id IN ('99999999-9999-4999-8999-999999999921','99999999-9999-4999-8999-999999999931')"
+  ).run(sciSubj);
+  db.prepare(
+    "UPDATE learning_modules SET subject_id = ? WHERE id = '99999999-9999-4999-8999-999999999941'"
+  ).run(engSubj);
+  db.prepare(
+    "UPDATE learning_modules SET subject_id = ? WHERE id = '99999999-9999-4999-8999-999999999911'"
+  ).run(mathSubj);
+
+  const existingQuestCount = db
+    .prepare("SELECT COUNT(*) as cnt FROM quests")
+    .get() as { cnt: number };
+  if (existingQuestCount.cnt >= 5) return;
+
+  const teacher = db
+    .prepare("SELECT id FROM profiles WHERE role = 'teacher' LIMIT 1")
+    .get() as { id: string } | undefined;
+  const student = db
+    .prepare("SELECT id FROM profiles WHERE role = 'student' LIMIT 1")
+    .get() as { id: string } | undefined;
+  if (!teacher || !student) return;
+
+  const gradeRow = db
+    .prepare("SELECT id FROM grade_levels LIMIT 1")
+    .get() as { id: string } | undefined;
+  const syRow = db
+    .prepare("SELECT id FROM school_years LIMIT 1")
+    .get() as { id: string } | undefined;
+  if (!gradeRow || !syRow) return;
+
+  const now = new Date().toISOString();
+  const TEACHER_ID = teacher.id;
+  const STUDENT_ID = student.id;
+  const GRADE_5_ID = gradeRow.id;
+  const SY_ID = syRow.id;
+  const SUBJ_MATH_ID = mathSubj;
+  const SUBJ_SCI_ID = sciSubj;
+  const SUBJ_ENG_ID = engSubj;
+  const WORLD_MATH_ID = "66666666-6666-4666-8666-666666666601";
+  const WORLD_SCI_ID = "66666666-6666-4666-8666-666666666602";
+  const WORLD_ENG_ID = "66666666-6666-4666-8666-666666666603";
+  const CLASS_MATH_ID = "55555555-5555-4555-8555-555555555501";
+  const CLASS_SCI_ID = "55555555-5555-4555-8555-555555555511";
+  const CLASS_ENG_ID = "55555555-5555-4555-8555-555555555512";
+
+  const ensureClassroom = db.prepare(
+    "INSERT OR IGNORE INTO classrooms (id, name, join_code, teacher_id, grade_level_id, subject_id, school_year_id, is_archived, allow_teacher_enrollment, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?)"
+  );
+  ensureClassroom.run(
+    CLASS_SCI_ID,
+    "Grade 5 - Verdant Science",
+    "VERDANT5",
+    TEACHER_ID,
+    GRADE_5_ID,
+    SUBJ_SCI_ID,
+    SY_ID,
+    now,
+    now
+  );
+  ensureClassroom.run(
+    CLASS_ENG_ID,
+    "Grade 5 - Lexicon English",
+    "LEXICON5",
+    TEACHER_ID,
+    GRADE_5_ID,
+    SUBJ_ENG_ID,
+    SY_ID,
+    now,
+    now
+  );
+
+  const ensureEnroll = db.prepare(
+    "INSERT OR IGNORE INTO classroom_enrollments (id, classroom_id, student_id, enrolled_at) VALUES (?, ?, ?, ?)"
+  );
+  ensureEnroll.run("55555555-5555-4555-8555-555555555521", CLASS_SCI_ID, STUDENT_ID, now);
+  ensureEnroll.run("55555555-5555-4555-8555-555555555522", CLASS_ENG_ID, STUDENT_ID, now);
+
+  const insertMod = db.prepare(
+    "INSERT OR IGNORE INTO learning_modules (id, title, summary, subject_id, grade_level_id, game_map_id, author_id, objectives, status, is_published, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'published', 1, 1, ?, ?)"
+  );
+  const insertLesson = db.prepare(
+    "INSERT OR IGNORE INTO lessons (id, module_id, title, body_markdown, instructions, resource_urls, order_index, estimated_minutes, status, author_id, version, created_at) VALUES (?, ?, ?, ?, 'Read the lesson carefully and complete the practice.', '[]', 1, 10, 'published', ?, 1, ?)"
+  );
+  const insertMini = db.prepare(
+    "INSERT OR IGNORE INTO mini_games (id, title, game_type, lesson_id, instructions, passing_score, xp_reward, config_json, status, created_by, version, created_at) VALUES (?, ?, 'multiple_choice', ?, 'Choose the best answer for each question.', 70, 35, ?, 'published', ?, 1, ?)"
+  );
+  const insertAssess = db.prepare(
+    "INSERT OR IGNORE INTO assessments (id, title, assessment_type, classroom_id, passing_score, max_attempts, xp_reward, show_explanations, boss_character_id, boss_name, boss_max_hp, student_max_hp, instructions, status, created_by, version, created_at) VALUES (?, ?, 'formative', ?, 70, 3, 75, 1, ?, ?, 100, 100, 'Answer each trial question to overcome the realm guardian!', 'published', ?, 1, ?)"
+  );
+  const insertQ = db.prepare(
+    "INSERT OR IGNORE INTO assessment_questions (id, assessment_id, prompt, question_type, options_json, correct_option_index, points, order_index, explanation) VALUES (?, ?, ?, 'multiple_choice', ?, ?, 1, ?, ?)"
+  );
+  const insertQuest = db.prepare(
+    "INSERT OR IGNORE INTO quests (id, title, description, classroom_id, learning_module_id, game_map_id, created_by, xp_reward, status, npc_dialogue, instructions, prerequisite_quest_id, required_lesson_ids, mini_game_id, assessment_id, npc_identifier, npc_name, npc_completion_dialogue, learning_objectives, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, 'Complete each step in your quest checklist.', ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)"
+  );
+
+  const packs = [
+    {
+      modId: "99999999-9999-4999-8999-999999999911",
+      lesId: "99999999-9999-4999-8999-999999999912",
+      mgId: "99999999-9999-4999-8999-999999999913",
+      assId: "99999999-9999-4999-8999-999999999914",
+      qstId: "99999999-9999-4999-8999-999999999915",
+      qId1: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa11",
+      qId2: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa12",
+      subjId: SUBJ_MATH_ID,
+      worldId: WORLD_MATH_ID,
+      classId: CLASS_MATH_ID,
+      bossId: "77777777-7777-4777-8777-777777777701",
+      bossName: "Knowledge Golem",
+      modTitle: "Number Runes & Mental Sums",
+      modSummary: "Master quick mental addition, regrouping, and number patterns.",
+      lesTitle: "Mental Addition Strategies",
+      lesBody: "Break numbers into tens and ones to add quickly in your head!\n\nFor example, **27 + 15** = (20 + 10) + (7 + 5) = **30 + 12 = 42**.",
+      mgTitle: "Number Rune Sprint",
+      mgPrompt: "What is 27 + 15?",
+      mgOpts: ["42", "32", "43", "52"],
+      mgIdx: 0,
+      assTitle: "Knowledge Golem Rune Trial",
+      q1: ["What is 18 + 24?", ["42", "32", "44", "38"], 0, "18 + 24 = 42."],
+      q2: ["Which sum equals 50?", ["23 + 27", "21 + 28", "19 + 30", "25 + 24"], 0, "23 + 27 = 50."],
+      questTitle: "Quest 2: Addition & Number Runes",
+      questDesc: "Decode mental sum runes and defeat the Knowledge Golem in round two.",
+      xp: 120,
+      prereq: "99999999-9999-4999-8999-999999999905",
+      npcId: "guide_npc",
+      npcName: "Guide Maya",
+    },
+    {
+      modId: "99999999-9999-4999-8999-999999999921",
+      lesId: "99999999-9999-4999-8999-999999999922",
+      mgId: "99999999-9999-4999-8999-999999999923",
+      assId: "99999999-9999-4999-8999-999999999924",
+      qstId: "99999999-9999-4999-8999-999999999925",
+      qId1: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa21",
+      qId2: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa22",
+      subjId: SUBJ_SCI_ID,
+      worldId: WORLD_SCI_ID,
+      classId: CLASS_SCI_ID,
+      bossId: "77777777-7777-4777-8777-777777777702",
+      bossName: "Eco Titan",
+      modTitle: "Sunlight & Living Webs",
+      modSummary: "Discover how producers, consumers, and decomposers share energy.",
+      lesTitle: "Producers & Photosynthesis",
+      lesBody: "Plants are **producers** that capture sunlight, water, and carbon dioxide to make glucose and release oxygen.",
+      mgTitle: "Food Web Builder",
+      mgPrompt: "Which organism makes its own food using sunlight?",
+      mgOpts: ["Green fern", "Hawk", "Earthworm", "Mushroom"],
+      mgIdx: 0,
+      assTitle: "Eco Titan Canopy Trial",
+      q1: ["What gas do plants release during photosynthesis?", ["Oxygen", "Nitrogen", "Argon", "Helium"], 0, "Plants release oxygen as they make food."],
+      q2: ["Which role breaks down dead leaves into soil nutrients?", ["Decomposer", "Producer", "Predator", "Herbivore"], 0, "Decomposers recycle nutrients back into the soil."],
+      questTitle: "Quest 1: Sunlight & Living Webs",
+      questDesc: "Explore the canopy food web and challenge the Eco Titan.",
+      xp: 110,
+      prereq: null,
+      npcId: "ranger_npc",
+      npcName: "Ranger Kael",
+    },
+    {
+      modId: "99999999-9999-4999-8999-999999999931",
+      lesId: "99999999-9999-4999-8999-999999999932",
+      mgId: "99999999-9999-4999-8999-999999999933",
+      assId: "99999999-9999-4999-8999-999999999934",
+      qstId: "99999999-9999-4999-8999-999999999935",
+      qId1: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa31",
+      qId2: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa32",
+      subjId: SUBJ_SCI_ID,
+      worldId: WORLD_SCI_ID,
+      classId: CLASS_SCI_ID,
+      bossId: "77777777-7777-4777-8777-777777777702",
+      bossName: "Eco Titan",
+      modTitle: "The Forest Water Cycle",
+      modSummary: "Follow evaporation, condensation, and precipitation across Verdant Canopy.",
+      lesTitle: "From Vapor to Rain",
+      lesBody: "Solar heat turns liquid water into vapor (**evaporation**), clouds form (**condensation**), and rain falls (**precipitation**).",
+      mgTitle: "Water Cycle Match",
+      mgPrompt: "Which stage forms clouds from cooling water vapor?",
+      mgOpts: ["Condensation", "Evaporation", "Runoff", "Melting"],
+      mgIdx: 0,
+      assTitle: "Eco Titan Storm Trial",
+      q1: ["What warms ocean and lake water to start evaporation?", ["The Sun", "The Moon", "Windmills", "Rocks"], 0, "Solar energy drives evaporation."],
+      q2: ["Rain and snow falling from clouds are forms of:", ["Precipitation", "Evaporation", "Collection", "Transpiration"], 0, "Rain, sleet, and snow are precipitation."],
+      questTitle: "Quest 2: Guardians of the Water Cycle",
+      questDesc: "Trace water through the sky and calm the Eco Titan's storm.",
+      xp: 130,
+      prereq: "99999999-9999-4999-8999-999999999925",
+      npcId: "ranger_npc",
+      npcName: "Ranger Kael",
+    },
+    {
+      modId: "99999999-9999-4999-8999-999999999941",
+      lesId: "99999999-9999-4999-8999-999999999942",
+      mgId: "99999999-9999-4999-8999-999999999943",
+      assId: "99999999-9999-4999-8999-999999999944",
+      qstId: "99999999-9999-4999-8999-999999999945",
+      qId1: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa41",
+      qId2: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa42",
+      subjId: SUBJ_ENG_ID,
+      worldId: WORLD_ENG_ID,
+      classId: CLASS_ENG_ID,
+      bossId: "77777777-7777-4777-8777-777777777703",
+      bossName: "Grammar Wyrm",
+      modTitle: "Echoes of the Ancient Story",
+      modSummary: "Identify parts of speech, vivid verbs, and story clues in Lexicon Spire.",
+      lesTitle: "Action Verbs & Vivid Adjectives",
+      lesBody: "**Verbs** show action or state of being, while **adjectives** describe nouns with color, size, or feeling.",
+      mgTitle: "Wordsmith Sprint",
+      mgPrompt: "Which word is an action verb?",
+      mgOpts: ["soared", "lantern", "bright", "silently"],
+      mgIdx: 0,
+      assTitle: "Grammar Wyrm Word Trial",
+      q1: ["Which word is a synonym for 'courageous'?", ["Brave", "Timid", "Quiet", "Fragile"], 0, "Brave has the same meaning as courageous."],
+      q2: ["Choose the adjective in: 'The golden dragon slept.'", ["golden", "dragon", "slept", "The"], 0, "'Golden' describes the noun 'dragon'."],
+      questTitle: "Quest 1: Echoes of the Ancient Story",
+      questDesc: "Gather strong words and outwit the Grammar Wyrm.",
+      xp: 110,
+      prereq: null,
+      npcId: "archivist_npc",
+      npcName: "Archivist Lyra",
+    },
+  ] as const;
+
+  for (const p of packs) {
+    insertMod.run(
+      p.modId,
+      p.modTitle,
+      p.modSummary,
+      p.subjId,
+      GRADE_5_ID,
+      p.worldId,
+      TEACHER_ID,
+      JSON.stringify([p.modSummary]),
+      now,
+      now
+    );
+    insertLesson.run(p.lesId, p.modId, p.lesTitle, p.lesBody, TEACHER_ID, now);
+    insertMini.run(
+      p.mgId,
+      p.mgTitle,
+      p.lesId,
+      JSON.stringify({
+        questions: [
+          {
+            id: `${p.mgId}-1`,
+            prompt: p.mgPrompt,
+            options: p.mgOpts,
+            correctIndex: p.mgIdx,
+            feedback: "Great reasoning!",
+          },
+        ],
+      }),
+      TEACHER_ID,
+      now
+    );
+    insertAssess.run(
+      p.assId,
+      p.assTitle,
+      p.classId,
+      p.bossId,
+      p.bossName,
+      TEACHER_ID,
+      now
+    );
+    insertQ.run(
+      p.qId1,
+      p.assId,
+      p.q1[0],
+      JSON.stringify(p.q1[1]),
+      p.q1[2],
+      1,
+      p.q1[3]
+    );
+    insertQ.run(
+      p.qId2,
+      p.assId,
+      p.q2[0],
+      JSON.stringify(p.q2[1]),
+      p.q2[2],
+      2,
+      p.q2[3]
+    );
+    insertQuest.run(
+      p.qstId,
+      p.questTitle,
+      p.questDesc,
+      p.classId,
+      p.modId,
+      p.worldId,
+      TEACHER_ID,
+      p.xp,
+      `Welcome! Complete ${p.lesTitle} and challenge ${p.bossName}!`,
+      p.prereq,
+      JSON.stringify([p.lesId]),
+      p.mgId,
+      p.assId,
+      p.npcId,
+      p.npcName,
+      `Well done! You conquered ${p.questTitle}!`,
+      JSON.stringify([p.modSummary]),
+      now,
+      now
+    );
+  }
 }

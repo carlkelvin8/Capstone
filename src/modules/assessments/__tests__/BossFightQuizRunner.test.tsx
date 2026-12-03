@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BossFightQuizRunner } from "../components/BossFightQuizRunner";
 import type { StudentAssessmentSessionView } from "../types";
 
 const mockSubmitBossQuestionAnswerAction = vi.fn();
 const mockStartAssessmentSessionAction = vi.fn();
+afterEach(cleanup);
 
 vi.mock("../actions", () => ({
   startAssessmentSessionAction: (...args: unknown[]) =>
@@ -58,7 +59,36 @@ const initialSession: StudentAssessmentSessionView = {
 };
 
 describe("BossFightQuizRunner UI", () => {
-  it("renders question progress, options, Submit Answer action, HP bars, and corrective feedback", async () => {
+  it("keeps the arena mounted with verified score and rewards after the final answer", async () => {
+    const question = initialSession.questions[0]!;
+    const battle = { ...initialSession.bossBattle, bossHp: 0 };
+    const outcome = {
+      questionId: question.id, prompt: question.prompt, questionType: question.questionType,
+      selectedIndex: 0, selectedText: "True", correct: true, pointsEarned: 1,
+      maxPoints: 1, damageToBoss: 100, damageToStudent: 0, explanation: "Correct reasoning.",
+    };
+    mockSubmitBossQuestionAnswerAction.mockResolvedValue({ ok: true, data: {
+      outcome, bossBattle: battle, isSessionComplete: true, questCompletion: null,
+      finalSummary: {
+        submissionId: "result-1", assessmentTitle: "Algebra Boss Quiz", passed: true,
+        scorePercent: 100, pointsEarned: 1, totalPoints: 1, passingScore: 70,
+        attemptNumber: 1, maxAttempts: 3, bossBattle: battle, xpAwarded: 25,
+        outcomes: [outcome], showExplanations: true,
+      },
+    }});
+    render(<BossFightQuizRunner assessmentId={initialSession.assessmentId}
+      initialSession={{...initialSession,totalQuestions:1,questions:[question]}}/>);
+    expect(screen.getByRole("button",{name:"Unleash attack"})).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio",{name:"True"}));
+    fireEvent.click(screen.getByRole("button",{name:"Unleash attack"}));
+    await waitFor(()=>expect(screen.getByRole("button",{name:"See Results"})).toBeTruthy());
+    fireEvent.click(screen.getByRole("button",{name:"See Results"}));
+    expect(screen.getByTestId("boss-battle-arena")).toBeTruthy();
+    expect(screen.getByText(/Academic Score: 100%/)).toBeTruthy();
+    expect(screen.getByText(/25 XP Earned/)).toBeTruthy();
+    expect(screen.queryByRole("button",{name:"Unleash attack"})).toBeNull();
+  });
+  it("renders question progress, options, Unleash attack action, HP bars, and corrective feedback", async () => {
     mockSubmitBossQuestionAnswerAction.mockResolvedValue({
       ok: true,
       data: {
@@ -98,12 +128,12 @@ describe("BossFightQuizRunner UI", () => {
       />
     );
 
-    expect(screen.getByText(/Question 1 of 2/i)).toBeTruthy();
+    expect(screen.getByText(/Round 1 of 2/i)).toBeTruthy();
     expect(screen.getByText("True or False: 3 + 5 = 8.")).toBeTruthy();
     expect(screen.getAllByText("100/100 HP")).toHaveLength(2);
 
     fireEvent.click(screen.getByLabelText("True"));
-    fireEvent.click(screen.getByRole("button", { name: "Submit Answer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unleash attack" }));
 
     await waitFor(() => {
       expect(screen.getByText(/Direct Hit! -50 Boss HP/i)).toBeTruthy();
@@ -113,6 +143,6 @@ describe("BossFightQuizRunner UI", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Next Question" }));
     expect(screen.getByText("What is 6 x 2?")).toBeTruthy();
-    expect(screen.getByText(/Question 2 of 2/i)).toBeTruthy();
+    expect(screen.getByText(/Round 2 of 2/i)).toBeTruthy();
   });
 });

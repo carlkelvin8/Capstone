@@ -2,15 +2,29 @@ import { AppError } from "@/shared/errors/app-error";
 import { createSupabaseAdminClient } from "@/shared/supabase/admin";
 import { createSupabaseServerClient } from "@/shared/supabase/server";
 import type { ProfileRow, UserRole } from "@/shared/supabase/types";
+import { buildDailyTrend } from "@/shared/utils/activity-trend";
 import type { SecurityAuditLogRecord } from "@/modules/system-security/db";
 import type { UserFilterInput } from "./schemas";
+
+export interface AdminChartPoint {
+  label: string;
+  value: number;
+}
 
 export interface AdminOverviewStats {
   totalStudents: number;
   totalTeachers: number;
+  totalAdmins: number;
   activeClassrooms: number;
   publishedContentCount: number;
+  /** Full recent audit feed (newest first); the page paginates 10 per page. */
   recentActivity: SecurityAuditLogRecord[];
+  /** Bar chart: user accounts per role. */
+  usersByRole: AdminChartPoint[];
+  /** Pie chart: learning units by publishing status. */
+  contentByStatus: AdminChartPoint[];
+  /** Line chart: audit events per day for the last 14 days. */
+  activityTrend: AdminChartPoint[];
 }
 
 export interface PaginatedUsersResult {
@@ -27,37 +41,63 @@ export interface AcademicOverviewCounts {
   gameMapsCount: number;
 }
 
+export function emptyAdminOverviewStats(): AdminOverviewStats {
+  return {
+    totalStudents: 0,
+    totalTeachers: 0,
+    totalAdmins: 0,
+    activeClassrooms: 0,
+    publishedContentCount: 0,
+    recentActivity: [],
+    usersByRole: [
+      { label: "Students", value: 0 },
+      { label: "Teachers", value: 0 },
+      { label: "Admins", value: 0 },
+    ],
+    contentByStatus: [],
+    activityTrend: buildDailyTrend([], new Date()),
+  };
+}
+
 export async function fetchAdminOverviewStats(): Promise<AdminOverviewStats> {
   const supabase = await createSupabaseServerClient();
 
-  const [studentsRes, teachersRes, classroomsRes, contentRes, activityRes] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("id", { count: "exact", head: true })
-        .eq("role", "student"),
-      supabase
-        .from("profiles")
-        .select("id", { count: "exact", head: true })
-        .eq("role", "teacher"),
-      supabase
-        .from("classrooms")
-        .select("id", { count: "exact", head: true })
-        .eq("is_archived", false),
-      supabase
-        .from("learning_modules")
-        .select("id", { count: "exact", head: true })
-        .eq("is_published", true),
-      supabase
-        .from("security_audit_logs")
-        .select("id, actor_id, action, resource_type, resource_id, metadata, created_at")
-        .order("created_at", { ascending: false })
-        .limit(8),
-    ]);
+  const [
+    studentsRes,
+    teachersRes,
+    adminsRes,
+    classroomsRes,
+    contentRes,
+    activityRes,
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "student"),
+    supabase
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "teacher"),
+    supabase
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "admin"),
+    supabase
+      .from("classrooms")
+      .select("id", { count: "exact", head: true })
+      .eq("is_archived", false),
+    supabase.from("learning_modules").select("id, status"),
+    supabase
+      .from("security_audit_logs")
+      .select("id, actor_id, action, resource_type, resource_id, metadata, created_at")
+      .order("created_at", { ascending: false })
+      .limit(200),
+  ]);
 
   if (
     studentsRes.error ||
     teachersRes.error ||
+    adminsRes.error ||
     classroomsRes.error ||
     contentRes.error ||
     activityRes.error
@@ -65,12 +105,42 @@ export async function fetchAdminOverviewStats(): Promise<AdminOverviewStats> {
     throw new AppError("DATABASE_ERROR", "Failed to load platform statistics.");
   }
 
+  const modules = (contentRes.data ?? []) as Array<{ id: string; status: string }>;
+  const statusCounts = new Map<string, number>();
+  for (const m of modules) {
+    statusCounts.set(m.status, (statusCounts.get(m.status) ?? 0) + 1);
+  }
+  const statusLabels: Array<[string, string]> = [
+    ["published", "Published"],
+    ["draft", "Draft"],
+    ["archived", "Archived"],
+  ];
+
+  const logs = (activityRes.data ?? []) as SecurityAuditLogRecord[];
+  const totalStudents = studentsRes.count ?? 0;
+  const totalTeachers = teachersRes.count ?? 0;
+  const totalAdmins = adminsRes.count ?? 0;
+
   return {
-    totalStudents: studentsRes.count ?? 0,
-    totalTeachers: teachersRes.count ?? 0,
+    totalStudents,
+    totalTeachers,
+    totalAdmins,
     activeClassrooms: classroomsRes.count ?? 0,
-    publishedContentCount: contentRes.count ?? 0,
-    recentActivity: (activityRes.data ?? []) as SecurityAuditLogRecord[],
+    publishedContentCount: statusCounts.get("published") ?? 0,
+    recentActivity: logs,
+    usersByRole: [
+      { label: "Students", value: totalStudents },
+      { label: "Teachers", value: totalTeachers },
+      { label: "Admins", value: totalAdmins },
+    ],
+    contentByStatus: statusLabels.map(([key, label]) => ({
+      label,
+      value: statusCounts.get(key) ?? 0,
+    })),
+    activityTrend: buildDailyTrend(
+      logs.map((l) => ({ occurredAt: l.created_at })),
+      new Date()
+    ),
   };
 }
 

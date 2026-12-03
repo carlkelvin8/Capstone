@@ -1,0 +1,252 @@
+.rpg-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.rpg-splash[data-phase="opening"] {
+  pointer-events: none;
+}
+
+.rpg-splash-gate {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 51%;
+  background: radial-gradient(
+      ellipse at 50% 100%,
+      rgba(32, 74, 82, 0.42),
+      rgba(6, 19, 23, 0.98) 70%
+    ),
+    #061317;
+  transition: transform 0.68s cubic-bezier(0.76, 0, 0.24, 1);
+  will-change: transform;
+}
+
+.rpg-splash-gate-top {
+  top: 0;
+  border-bottom: 1px solid rgba(229, 209, 150, 0.34);
+}
+
+.rpg-splash-gate-bottom {
+  bottom: 0;
+  background: radial-gradient(
+      ellipse at 50% 0%,
+      rgba(32, 74, 82, 0.42),
+      rgba(6, 19, 23, 0.98) 70%
+    ),
+    #061317;
+  border-top: 1px solid rgba(229, 209, 150, 0.34);
+}
+
+.rpg-splash[data-phase="opening"] .rpg-splash-gate-top {
+  transform: translate3d(0, -104%, 0);
+}
+
+.rpg-splash[data-phase="opening"] .rpg-splash-gate-bottom {
+  transform: translate3d(0, 104%, 0);
+}
+
+.rpg-splash-seam {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(165, 217, 232, 0.7) 25%,
+    #fef08a 50%,
+    rgba(221, 194, 245, 0.7) 75%,
+    transparent
+  );
+  box-shadow: 0 0 24px rgba(254, 240, 138, 0.8);
+  animation: rpg-splash-seam-draw 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: opacity 0.35s ease, transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.rpg-splash[data-phase="opening"] .rpg-splash-seam {
+  opacity: 0;
+  transform: scaleX(1.35) scaleY(16);
+}
+
+.rpg-splash-center {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 28px 36px;
+  transition: opacity 0.38s ease, transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rpg-splash[data-phase="opening"] .rpg-splash-center {
+  opacity: 0;
+  transform: scale(1.18);
+}
+
+.rpg-splash-crest {
+  position: relative;
+  width: 108px;
+  height: 108px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 18px;
+}
+
+.rpg-splash-ring-outer {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px dashed rgba(232, 214, 156, 0.58);
+  box-shadow:
+    0 0 42px rgba(165, 217, 232, 0.2),
+    inset 0 0 28px rgba(232, 214, 156, 0.16);
+  animation: rpg-splash-spin 5.5s linear infinite;
+}
+
+.rpg-splash-ring-inner {
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(165, 217, 232, 0.44);
+  animation: rpg-splash-spin-rev 3.8s linear infinite;
+}
+
+.rpg-splash-star {
+  font-size: 38px;
+  line-height: 1;
+  color: #fef08a;
+  text-shadow:
+    0 0 22px rgba(254, 240, 138, 0.85),
+    0 0 40px rgba(56, 189, 248, 0.55);
+  animation: rpg-splash-star-pop 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rpg-splash-kicker {
+  margin: 0 0 6px;
+  font: 600 10px/1.2 var(--font-mono), monospace;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #a5d9e8;
+  animation: rpg-splash-rise 0.55s 0.08s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rpg-splash-title {
+  margin: 0;
+  font: 600 clamp(38px, 6vw, 62px) / 1 var(--font-rpg), Georgia, serif;
+  letter-spacing: -0.045em;
+  color: #f7f2e4;
+  text-shadow: 0 8px 34px rgba(0, 0, 0, 0.65);
+  animation: rpg-splash-rise 0.62s 0.14s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rpg-splash-bar {
+  width: 190px;
+  height: 3px;
+  margin-top: 20px;
+  border-radius: 999px;
+  background: rgba(184, 203, 199, 0.18);
+  overflow: hidden;
+}
+
+.rpg-splash-bar > i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #a5d9e8, #fef08a 55%, #ddc2f5);
+  box-shadow: 0 0 14px #fef08a;
+  transform-origin: left;
+  animation: rpg-splash-fill 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.rpg-splash-realms {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+  font: 500 10px/1 var(--font-mono), monospace;
+  color: #9cb6b2;
+  animation: rpg-splash-rise 0.6s 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rpg-splash-realms span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.rpg-splash-realms b {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+@keyframes rpg-splash-seam-draw {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes rpg-splash-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes rpg-splash-spin-rev {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes rpg-splash-star-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.35) rotate(-45deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes rpg-splash-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes rpg-splash-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rpg-splash {
+    display: none !important;
+  }
+}

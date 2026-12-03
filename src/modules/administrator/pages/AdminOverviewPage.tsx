@@ -1,91 +1,47 @@
 import Link from "next/link";
+import { ShieldCheck, Users } from "lucide-react";
 import { Button } from "@/shared/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
-import { PageHeader } from "@/shared/ui/page-header";
-import { AuditLogTable } from "@/modules/system-security/components/AuditLogTable";
+import { DashboardHero } from "@/shared/ui/dashboard";
 import type { UserRole } from "@/shared/supabase/types";
+import { AdminDashboard } from "../components/AdminDashboard";
 import { ADMIN_ROUTES } from "../routes";
 import { getAdminOverview } from "../service";
 
 interface AdminOverviewPageProps {
   actorRole: UserRole;
+  page?: number;
 }
 
-export async function AdminOverviewPage({ actorRole }: AdminOverviewPageProps) {
+export async function AdminOverviewPage({
+  actorRole,
+  page = 1,
+}: AdminOverviewPageProps) {
   const stats = await getAdminOverview(actorRole);
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <DashboardHero
+        eyebrow="Administrator console"
         title="Administrator Overview"
-        description="Platform metrics and recent administrative or security activity."
-        primaryAction={
-          <Button asChild>
-            <Link href={ADMIN_ROUTES.users}>Manage users</Link>
-          </Button>
+        description="Monitor platform adoption, curriculum publishing status, and recent administrative or security activity."
+        actions={
+          <>
+            <Button asChild>
+              <Link href={ADMIN_ROUTES.users}>
+                <Users className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                Manage Users
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={ADMIN_ROUTES.auditLogs}>
+                <ShieldCheck className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                Audit Logs
+              </Link>
+            </Button>
+          </>
         }
       />
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Total Students
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-semibold">{stats.totalStudents}</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Total Teachers
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-semibold">{stats.totalTeachers}</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Active Classrooms
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-semibold">{stats.activeClassrooms}</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Published Content
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-semibold">
-              {stats.publishedContentCount}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold">Recent Activity</h2>
-          <Link
-            href={ADMIN_ROUTES.auditLogs}
-            className="text-sm font-medium text-primary hover:underline"
-          >
-            View all audit logs
-          </Link>
-        </div>
-        <AuditLogTable logs={stats.recentActivity} />
-      </section>
+      <AdminDashboard stats={stats} page={page} />
     </div>
   );
 }

@@ -3,10 +3,13 @@ import { AppShell, type NavItem } from "@/shared/ui/app-shell";
 import { requireRole } from "@/modules/authentication/auth";
 import { logoutAction } from "@/modules/authentication/service";
 import { STUDENT_ROUTES } from "@/modules/student/routes";
+import "@/shared/ui/rpg.css";
 
 const STUDENT_NAV: NavItem[] = [
   { href: STUDENT_ROUTES.home, label: "Home" },
   { href: STUDENT_ROUTES.worlds, label: "Play" },
+  { href: STUDENT_ROUTES.skyRun, label: "Sky Run" },
+  { href: "/student/characters", label: "Hero" },
   { href: STUDENT_ROUTES.progress, label: "My Progress" },
 ];
 

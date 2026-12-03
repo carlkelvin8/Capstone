@@ -1,3 +1,4 @@
+import type { RunState } from "@/game/quest-run/engine";
 import type { TouchInputState, WorldQuestPayload } from "../types";
 
 export type InteractionTarget =
@@ -19,9 +20,13 @@ export interface GameEventMap {
   "interact:trigger": void;
   "dialogue:open": InteractionTarget;
   "pause:toggle": boolean;
+  "scene:reset": void;
   "scene:exit": void;
   "touch:input": TouchInputState;
   "player:moved": { x: number; y: number };
+  "world:boss-state": RunState;
+  "world:answer-question": number;
+  "world:trigger-special": void;
 }
 
 type Listener<T> = (payload: T) => void;

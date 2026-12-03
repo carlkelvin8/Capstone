@@ -16,10 +16,18 @@ export interface StudentWorldSummary {
   completionPercent: number;
 }
 
+export interface StudentWorldLessonItem {
+  id: string;
+  title: string;
+  estimatedMinutes: number;
+  instructions: string | null;
+}
+
 export interface StudentWorldUnitItem {
   id: string;
   title: string;
   summary: string;
+  lessons: StudentWorldLessonItem[];
 }
 
 export interface StudentWorldQuestItem {
@@ -141,7 +149,7 @@ export async function fetchAuthorizedStudentWorlds(
       .order("title", { ascending: true }),
     supabase
       .from("learning_modules")
-      .select("id, game_map_id")
+      .select("id, game_map_id, subject_id")
       .eq("status", "published"),
     supabase
       .from("quests")
@@ -175,7 +183,9 @@ export async function fetchAuthorizedStudentWorlds(
 
   return authorizedWorlds.map((w) => {
     const unitCount = (unitsRes.data ?? []).filter(
-      (u) => u.game_map_id === w.id
+      (u) =>
+        u.game_map_id === w.id ||
+        (!u.game_map_id && Boolean(w.subject_id) && u.subject_id === w.subject_id)
     ).length;
     const worldQuests = (questsRes.data ?? []).filter(
       (q) => q.game_map_id === w.id
@@ -222,7 +232,8 @@ export async function fetchStudentWorldRaw(worldId: string) {
 
 export async function fetchWorldUnitsAndQuests(
   studentId: string,
-  worldId: string
+  worldId: string,
+  worldSubjectId: string | null = null
 ): Promise<{
   units: StudentWorldUnitItem[];
   quests: StudentWorldQuestItem[];
@@ -231,8 +242,7 @@ export async function fetchWorldUnitsAndQuests(
   const [unitsRes, questsRes, progressRes] = await Promise.all([
     supabase
       .from("learning_modules")
-      .select("id, title, summary")
-      .eq("game_map_id", worldId)
+      .select("id, title, summary, game_map_id, subject_id")
       .eq("status", "published")
       .order("title", { ascending: true }),
     supabase
@@ -254,6 +264,47 @@ export async function fetchWorldUnitsAndQuests(
     );
   }
 
+  const matchedUnits = ((unitsRes.data ?? []) as Array<{
+    id: string;
+    title: string;
+    summary: string;
+    game_map_id: string | null;
+    subject_id: string | null;
+  }>).filter(
+    (u) =>
+      u.game_map_id === worldId ||
+      (!u.game_map_id && Boolean(worldSubjectId) && u.subject_id === worldSubjectId)
+  );
+
+  const unitIds = matchedUnits.map((u) => u.id);
+  const lessonsByModule = new Map<string, StudentWorldLessonItem[]>();
+
+  if (unitIds.length > 0) {
+    const { data: lessonRows } = await supabase
+      .from("lessons")
+      .select("id, module_id, title, estimated_minutes, instructions")
+      .in("module_id", unitIds)
+      .eq("status", "published")
+      .order("order_index", { ascending: true });
+
+    for (const row of (lessonRows ?? []) as Array<{
+      id: string;
+      module_id: string;
+      title: string;
+      estimated_minutes: number | null;
+      instructions: string | null;
+    }>) {
+      const list = lessonsByModule.get(row.module_id) ?? [];
+      list.push({
+        id: row.id,
+        title: row.title,
+        estimatedMinutes: row.estimated_minutes ?? 10,
+        instructions: row.instructions,
+      });
+      lessonsByModule.set(row.module_id, list);
+    }
+  }
+
   const completedIds = new Set<string>();
   const progressMap = new Map<
     string,
@@ -269,7 +320,12 @@ export async function fetchWorldUnitsAndQuests(
   }
 
   return {
-    units: (unitsRes.data ?? []) as StudentWorldUnitItem[],
+    units: matchedUnits.map((u) => ({
+      id: u.id,
+      title: u.title,
+      summary: u.summary,
+      lessons: lessonsByModule.get(u.id) ?? [],
+    })),
     quests: (questsRes.data ?? []).map((q) => {
       const prog = progressMap.get(q.id);
       let progressStatus: "locked" | "available" | "in_progress" | "completed" =
