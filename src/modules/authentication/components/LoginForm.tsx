@@ -21,11 +21,14 @@ export interface DemoAccount {
 interface LoginFormProps {
   reasonNotice?: string | null;
   demoAccounts?: DemoAccount[];
+  demoPassword?: string;
 }
 
-const DEMO_PASSWORD = "Password123!";
-
-export function LoginForm({ reasonNotice, demoAccounts = [] }: LoginFormProps) {
+export function LoginForm({
+  reasonNotice,
+  demoAccounts = [],
+  demoPassword,
+}: LoginFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -170,7 +173,7 @@ export function LoginForm({ reasonNotice, demoAccounts = [] }: LoginFormProps) {
                 type="button"
                 onClick={() => {
                   setEmail(account.email);
-                  setPassword(DEMO_PASSWORD);
+                  setPassword(demoPassword ?? "");
                   setErrorMessage(null);
                 }}
               >

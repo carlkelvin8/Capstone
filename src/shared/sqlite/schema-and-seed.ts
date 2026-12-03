@@ -676,7 +676,7 @@ function seedLocalDevelopmentData(db: DatabaseSync): void {
 
   // Playable Characters (5)
   const insertChar = db.prepare(
-    "INSERT INTO playable_characters (id, slug, name, theme, description, portrait_asset, gameplay_asset, animation_config, display_scale, collision_width, collision_height, is_active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)"
+    "INSERT OR IGNORE INTO playable_characters (id, slug, name, theme, description, portrait_asset, gameplay_asset, animation_config, display_scale, collision_width, collision_height, is_active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)"
   );
   ALL_PLAYABLE_CHARACTERS.forEach((char, idx) => {
     insertChar.run(

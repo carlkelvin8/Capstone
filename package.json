@@ -10,7 +10,8 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "seed:supabase-demo-accounts": "node scripts/seed-supabase-demo-accounts.mjs"
   },
   "dependencies": {
     "@radix-ui/react-avatar": "^1.1.3",

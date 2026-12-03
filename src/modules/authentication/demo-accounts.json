@@ -1,0 +1,23 @@
+{
+  "password": "Password123!",
+  "accounts": [
+    {
+      "label": "Student",
+      "email": "student@questlearn.local",
+      "fullName": "Alex Explorer",
+      "role": "student"
+    },
+    {
+      "label": "Teacher",
+      "email": "teacher@questlearn.local",
+      "fullName": "Ms. Elena Reyes",
+      "role": "teacher"
+    },
+    {
+      "label": "Admin",
+      "email": "admin@questlearn.local",
+      "fullName": "System Administrator",
+      "role": "admin"
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import {
   signLocalSessionToken,
   verifyLocalSessionToken,
 } from "../session";
+import { ALL_PLAYABLE_CHARACTERS } from "@/modules/characters/registry";
 
 const TEST_DB_PATH = path.join(
   os.tmpdir(),
@@ -51,7 +52,7 @@ describe("SQLite Local Compatibility Layer", () => {
     expect(await verifyLocalSessionToken(tampered)).toBeNull();
   });
 
-  it("seeds demo accounts, 5 characters, 3 bosses, worlds, and curriculum cleanly", async () => {
+  it("seeds demo accounts, all registered characters, bosses, worlds, and curriculum cleanly", async () => {
     const client = createSqliteCompatClient();
 
     const profilesRes = await client
@@ -66,7 +67,9 @@ describe("SQLite Local Compatibility Layer", () => {
     ]);
 
     const charsRes = await client.from("playable_characters").select("slug, is_active");
-    expect((charsRes.data as unknown[]).length).toBe(5);
+    expect((charsRes.data as unknown[]).length).toBe(
+      ALL_PLAYABLE_CHARACTERS.length
+    );
 
     const bossesRes = await client
       .from("boss_characters")
