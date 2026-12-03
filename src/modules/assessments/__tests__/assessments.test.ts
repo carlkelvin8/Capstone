@@ -520,3 +520,12 @@ describe("assessments engine & boss-fight quiz", () => {
     expect(performance.averageScorePercent).toBe(50);
   });
 });
+
+// These domain tests isolate scheduling and question-pool persistence; school-tools
+// integration tests exercise those boundaries against a temporary database.
+vi.mock("@/modules/classroom-management/school-tools", () => ({assertContentUnlocked: async () => undefined}));
+vi.mock("@/modules/learning-content/question-bank", () => ({
+ assessmentBankSnapshot: async (_id: string, _student: string, fallback: unknown) => fallback,
+ newBankPractice: async (_student: string, _game: string, _author: string, config: unknown) => ({config, practiceSessionId: undefined}),
+ bankPracticeConfig: async (_student: string, _game: string, config: unknown) => config,
+}));

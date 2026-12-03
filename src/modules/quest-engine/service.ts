@@ -1,3 +1,6 @@
+import {bankPracticeConfig} from "@/modules/learning-content/question-bank";
+import {getAuthorizedMiniGameSession} from "@/modules/mini-games/service";
+import {assertContentUnlocked} from "@/modules/classroom-management/school-tools";
 import { isSupabaseConfigured } from "@/shared/config/env";
 import { AppError } from "@/shared/errors/app-error";
 import type { MiniGameType, QuestRow, UserRole } from "@/shared/supabase/types";
@@ -95,11 +98,11 @@ export async function getWorldQuestsRuntime(
   const assessmentsById = new Map(graph.assessments.map((a) => [a.id, a]));
   const questTitleById = new Map(graph.quests.map((q) => [q.id, q.title]));
 
-  return graph.quests.map((quest) => {
+  return Promise.all(graph.quests.map(async (quest) => {
     const progress = progressByQuest.get(quest.id) ?? null;
     const mentorInteracted = Boolean(progress?.mentor_interacted_at);
 
-    const state = deriveQuestState({
+    let state = deriveQuestState({
       prerequisiteQuestId: quest.prerequisite_quest_id,
       completedQuestIds,
       persistedStatus:
@@ -110,6 +113,15 @@ export async function getWorldQuestsRuntime(
           | undefined) ?? null,
       mentorInteracted,
     });
+
+    let scheduleLocked = false;
+    if (role === "student") {
+      try { await assertContentUnlocked(studentId,"quest",quest.id); }
+      catch (error) {
+        if (error instanceof AppError && error.code === "FORBIDDEN") { state = "locked"; scheduleLocked = true; }
+        else throw error;
+      }
+    }
 
     const completedLessonsForQuest = new Set(
       graph.lessonCompletions
@@ -135,14 +147,14 @@ export async function getWorldQuestsRuntime(
     const rawMgRecord = rawMg as
       | (typeof rawMg & { passing_score?: number })
       | null;
-    const miniGame = rawMgRecord
+    const miniGame = rawMgRecord && !scheduleLocked
       ? {
           id: rawMgRecord.id,
           title: rawMgRecord.title,
           gameType: rawMgRecord.game_type,
           instructions: rawMgRecord.instructions,
           passingScore: rawMgRecord.passing_score ?? 70,
-          payload: getMiniGameTemplatePlugin(
+          payload: Array.isArray((rawMgRecord.config_json as Record<string,unknown>)?.bankQuestionIds) ? (await getAuthorizedMiniGameSession(studentId,role,rawMgRecord.id)).payload : getMiniGameTemplatePlugin(
             rawMgRecord.game_type as MiniGameType
           ).buildStudentPayload(
             (rawMgRecord.config_json ?? {}) as Record<string, unknown>,
@@ -184,9 +196,9 @@ export async function getWorldQuestsRuntime(
 
     const trackerSteps = buildQuestTrackerSteps({
       mentorInteracted,
-      lessons,
+      lessons: scheduleLocked ? [] : lessons,
       miniGame,
-      assessment,
+      assessment: scheduleLocked ? null : assessment,
     });
 
     return {
@@ -213,13 +225,13 @@ export async function getWorldQuestsRuntime(
       badgeId: quest.badge_id,
       state,
       mentorInteracted,
-      lessons,
+      lessons: scheduleLocked ? [] : lessons,
       miniGame,
-      assessment,
+      assessment: scheduleLocked ? null : assessment,
       trackerSteps,
       completionConditionsMet: completionCheck.met,
     };
-  });
+  }));
 }
 
 async function validateAndLoadEligibleQuest(
@@ -231,6 +243,7 @@ async function validateAndLoadEligibleQuest(
     throw new AppError("CONFIGURATION_ERROR", "Supabase is not configured.");
   }
 
+  await assertContentUnlocked(studentId,"quest",questId);
   const bundle = await fetchQuestEligibilityBundle(studentId, questId);
   if (!bundle) {
     throw new AppError("NOT_FOUND", "Quest not found.");
@@ -443,8 +456,9 @@ export async function completeQuestMiniGameStep(
 
   const plugin = getMiniGameTemplatePlugin(miniGame.game_type as MiniGameType);
   const passingScore = miniGame.passing_score ?? 70;
+  const verifiedConfig = await bankPracticeConfig(studentId,miniGame.id,miniGame.config_json??{},input.submission);
   const evaluation = plugin.evaluateSubmission(
-    miniGame.config_json ?? {},
+    verifiedConfig,
     input.submission,
     passingScore,
     miniGame.game_type as MiniGameType

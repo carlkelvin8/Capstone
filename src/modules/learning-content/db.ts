@@ -133,7 +133,7 @@ export interface AssessmentCmsRecord {
 }
 
 export async function listLearningModulesByAuthor(
-  authorId: string,
+  authorId: string | null,
   filters: CmsFilterInput = { q: "", status: "all" }
 ): Promise<LearningModuleRecord[]> {
   const supabase = await createSupabaseServerClient();
@@ -142,8 +142,9 @@ export async function listLearningModulesByAuthor(
     .select(
       "id, title, summary, subject_id, grade_level_id, game_map_id, author_id, objectives, status, is_published, version, created_at, updated_at"
     )
-    .eq("author_id", authorId)
     .order("created_at", { ascending: false });
+
+  if (authorId) query = query.eq("author_id", authorId);
 
   if (filters.q) {
     query = query.ilike("title", `%${filters.q.replace(/[%_]/g, "\\$&")}%`);
@@ -178,7 +179,7 @@ export async function fetchLearningUnitById(
 }
 
 export async function listLessonsByAuthor(
-  authorId: string,
+  authorId: string | null,
   filters: CmsFilterInput = { q: "", status: "all" }
 ): Promise<LessonCmsRecord[]> {
   const supabase = await createSupabaseServerClient();
@@ -187,8 +188,9 @@ export async function listLessonsByAuthor(
     .select(
       "id, module_id, title, instructions, body_markdown, order_index, estimated_minutes, image_url, resource_urls, status, author_id, version, created_at"
     )
-    .eq("author_id", authorId)
     .order("order_index", { ascending: true });
+
+  if (authorId) query = query.eq("author_id", authorId);
 
   if (filters.q) {
     query = query.ilike("title", `%${filters.q.replace(/[%_]/g, "\\$&")}%`);

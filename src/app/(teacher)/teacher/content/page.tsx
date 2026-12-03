@@ -11,16 +11,17 @@ export default async function TeacherContentHubRoute() {
   const counts = await getCmsHubSummary(session.userId, session.profile.role);
 
   const sections = [
+    {title:"Question Bank & Auto-Quiz Builder",description:"Save reusable questions, import CSV, and generate random quizzes.",count:0,href:"/teacher/content/question-bank",cta:"Open question bank"},
     {
-      title: "Learning Units",
+      title: "Subject Modules",
       description: "Organize academic topics with learning objectives and game worlds.",
       count: counts.unitsCount,
       href: LEARNING_CONTENT_ROUTES.units,
-      cta: "Open units",
+      cta: "Open modules",
     },
     {
       title: "Lessons",
-      description: "Create guided lessons with instructions, images, and approved resources.",
+      description: "Upload lesson documents, images, videos, and audio with guided learning activities.",
       count: counts.lessonsCount,
       href: LEARNING_CONTENT_ROUTES.lessons,
       cta: "Open lessons",

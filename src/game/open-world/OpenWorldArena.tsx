@@ -1,0 +1,494 @@
+"use client";
+
+import Image from "next/image";
+import {
+  Compass,
+  Maximize2,
+  Minimize2,
+  RotateCcw,
+  Sparkles,
+  Trees,
+} from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import type { PlayableCharacterDefinition } from "@/modules/characters/registry";
+import { SfxToggleButton } from "@/game/audio/SfxToggleButton";
+import { Button } from "@/shared/ui/button";
+import { OpenWorldEngine } from "./engine";
+import type { OpenWorldScene } from "./OpenWorldScene";
+import { WORLD_HEIGHT, WORLD_WIDTH } from "./world-data";
+
+interface OpenWorldArenaProps {
+  character: PlayableCharacterDefinition;
+}
+
+export function OpenWorldArena({ character }: OpenWorldArenaProps) {
+  const arenaRef = useRef<HTMLDivElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const sceneRef = useRef<OpenWorldScene | null>(null);
+
+  const [canvasReady, setCanvasReady] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const engine = useMemo(() => new OpenWorldEngine(), []);
+  const state = useSyncExternalStore(
+    engine.subscribe,
+    engine.getState,
+    engine.getState
+  );
+
+  const toggleFullscreen = useCallback(async () => {
+    if (typeof document === "undefined") return;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (arenaRef.current?.requestFullscreen) {
+        await arenaRef.current.requestFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen errors if blocked by browser policy
+    }
+  }, []);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let game: { destroy: (removeCanvas: boolean) => void } | null = null;
+
+    async function mount() {
+      const Phaser = await import("phaser");
+      const { OpenWorldScene: SceneClass, VIEW_HEIGHT, VIEW_WIDTH } = await import(
+        "./OpenWorldScene"
+      );
+
+      if (cancelled || !containerRef.current) return;
+
+      const scene = new SceneClass({
+        engine,
+        character,
+        onReady: () => {
+          if (!cancelled) setCanvasReady(true);
+        },
+      });
+      sceneRef.current = scene;
+
+      game = new Phaser.Game({
+        type: Phaser.AUTO,
+        parent: containerRef.current,
+        width: VIEW_WIDTH,
+        height: VIEW_HEIGHT,
+        backgroundColor: "#142c24",
+        pixelArt: true,
+        roundPixels: true,
+        scale: {
+          mode: Phaser.Scale.FIT,
+          autoCenter: Phaser.Scale.CENTER_HORIZONTALLY,
+        },
+        scene: [scene],
+      });
+    }
+
+    void mount();
+
+    return () => {
+      cancelled = true;
+      sceneRef.current = null;
+      if (game) {
+        game.destroy(true);
+        game = null;
+      }
+    };
+  }, [character, engine]);
+
+  // Keyboard shortcuts for answering encounter questions (1-4) and Reset (R)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+        return;
+      }
+
+      if (state.encounter) {
+        if (["1", "2", "3", "4"].includes(e.key)) {
+          e.preventDefault();
+          const idx = Number(e.key) - 1;
+          if (idx < state.encounter.question.options.length) {
+            engine.answerEncounter(idx);
+          }
+        } else if (e.key === "Escape") {
+          engine.closeEncounter();
+        }
+        return;
+      }
+
+      if (e.key === "r" || e.key === "R") {
+        e.preventDefault();
+        engine.reset();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [engine, state.encounter]);
+
+  const setMove = (dx: number, dy: number) => {
+    sceneRef.current?.setVirtualMove(dx, dy);
+  };
+
+  return (
+    <div
+      ref={arenaRef}
+      className={
+        isFullscreen
+          ? "flex h-screen w-screen flex-col gap-2.5 bg-slate-950 p-3"
+          : "space-y-3"
+      }
+      data-testid="open-world-arena"
+    >
+      {/* Top MMORPG HUD */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700/80 bg-slate-900/95 px-4 py-2.5 text-slate-100 shadow-lg">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 p-1">
+              <Image
+                src={character.portraitPath}
+                alt={character.name}
+                width={36}
+                height={36}
+                unoptimized
+                style={{ imageRendering: "pixelated" }}
+                className="h-8 w-8 object-contain"
+              />
+            </div>
+            <div>
+              <p className="text-xs font-bold leading-tight text-white">
+                {character.name}
+              </p>
+              <div
+                className="mt-0.5 flex items-center gap-1 text-sm"
+                aria-label={`${state.hearts} of ${state.maxHearts} hearts`}
+              >
+                {Array.from({ length: state.maxHearts }).map((_, i) => (
+                  <span
+                    key={i}
+                    className={
+                      i < state.hearts ? "text-rose-400" : "text-slate-600"
+                    }
+                  >
+                    ♥
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+            <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-emerald-200">
+              🪵 Wood: <strong>{state.wood}</strong>
+            </span>
+            <span className="rounded-md border border-slate-500/40 bg-slate-700/40 px-2.5 py-1 text-slate-200">
+              🪨 Stone: <strong>{state.stone}</strong>
+            </span>
+            <span className="rounded-md border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-sky-200">
+              ✦ Shrines: <strong>{state.shrinesCleared}/{state.totalShrines}</strong>
+            </span>
+            <span className="rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-rose-200">
+              ⚔ Monsters: <strong>{state.monstersDefeated}/{state.totalMonsters}</strong>
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <SfxToggleButton className="border-slate-700 bg-slate-800 text-xs text-slate-200 hover:bg-slate-700" />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => engine.reset()}
+            className="border-amber-400/50 bg-amber-400/10 text-xs font-semibold text-amber-200 hover:bg-amber-400/20"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Reset [R]</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void toggleFullscreen()}
+            className="border-slate-700 bg-slate-800 text-xs text-slate-200 hover:bg-slate-700"
+          >
+            {isFullscreen ? (
+              <>
+                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Exit Fullscreen</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Fullscreen</span>
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
+
+      {/* Monster Direction Compass Bar */}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-400/25 bg-slate-900/90 px-3.5 py-2 text-xs text-slate-200">
+        <span className="inline-flex items-center gap-1.5 font-mono font-bold uppercase tracking-wider text-amber-300">
+          <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+          Monster Compass:
+        </span>
+        {state.compass.map((entry) => (
+          <span
+            key={entry.monsterId}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11px] ${
+              entry.defeated
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 line-through opacity-75"
+                : "border-rose-500/35 bg-rose-500/10 text-rose-100"
+            }`}
+          >
+            <span className="text-sm font-bold text-amber-300">
+              {entry.defeated ? "✓" : entry.arrow}
+            </span>
+            <span className="uppercase text-slate-300">{entry.direction}</span>
+            <span className="font-semibold">{entry.name}</span>
+            {!entry.defeated ? (
+              <span className="text-amber-200">({entry.distanceMeters}m)</span>
+            ) : null}
+          </span>
+        ))}
+      </div>
+
+      {/* Main Open-World Viewport */}
+      <div
+        className={`relative overflow-hidden rounded-2xl border border-slate-700/80 bg-[#142c24] shadow-2xl ${
+          isFullscreen ? "min-h-0 flex-1" : ""
+        }`}
+      >
+        <div
+          ref={containerRef}
+          className={`flex w-full items-center justify-center [&_canvas]:!h-full [&_canvas]:!w-full [&_canvas]:object-fill ${
+            isFullscreen ? "h-full" : "h-[clamp(380px,calc(100dvh-290px),680px)]"
+          }`}
+          aria-label="MMORPG Single-Map Open World Quest"
+        />
+
+        {!canvasReady ? (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/70 text-xs text-slate-300">
+            Loading open-world realm...
+          </div>
+        ) : null}
+
+        {/* Top-Right Mini-Map */}
+        <div
+          className="pointer-events-none absolute right-3 top-3 z-10 h-28 w-36 overflow-hidden rounded-xl border border-amber-300/35 bg-slate-950/85 p-1 shadow-lg backdrop-blur-sm"
+          aria-label="World mini-map"
+        >
+          <div className="relative h-full w-full rounded-lg bg-[#153127]">
+            {/* Cardinal roads */}
+            <div className="absolute left-1/2 top-1 bottom-1 w-1 -translate-x-1/2 bg-slate-500/45" />
+            <div className="absolute top-1/2 left-1 right-1 h-1 -translate-y-1/2 bg-slate-500/45" />
+            {/* Shrines */}
+            {engine.getShrines().map((s) => (
+              <span
+                key={s.id}
+                style={{
+                  left: `${(s.x / WORLD_WIDTH) * 100}%`,
+                  top: `${(s.y / WORLD_HEIGHT) * 100}%`,
+                }}
+                className={`absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+                  s.cleared ? "bg-amber-300" : "bg-sky-400"
+                }`}
+              />
+            ))}
+            {/* Monsters */}
+            {engine.getMonsters().map((m) =>
+              m.defeated ? null : (
+                <span
+                  key={m.id}
+                  style={{
+                    left: `${(m.x / WORLD_WIDTH) * 100}%`,
+                    top: `${(m.y / WORLD_HEIGHT) * 100}%`,
+                  }}
+                  className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full bg-rose-500 ring-2 ring-rose-300/60"
+                />
+              )
+            )}
+            {/* Hero */}
+            <span
+              style={{
+                left: `${(state.heroX / WORLD_WIDTH) * 100}%`,
+                top: `${(state.heroY / WORLD_HEIGHT) * 100}%`,
+              }}
+              className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300 ring-2 ring-white"
+            />
+          </div>
+        </div>
+
+        {/* Touch / Mouse Controls Overlay */}
+        <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-10 flex items-end justify-between gap-3">
+          {/* Compact D-pad */}
+          <div className="pointer-events-auto grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-slate-950/70 p-1.5 backdrop-blur-sm">
+            <span />
+            <button
+              type="button"
+              aria-label="Move North"
+              onPointerDown={() => setMove(0, -1)}
+              onPointerUp={() => setMove(0, 0)}
+              onPointerLeave={() => setMove(0, 0)}
+              className="h-8 w-8 rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
+            >
+              ↑
+            </button>
+            <span />
+            <button
+              type="button"
+              aria-label="Move West"
+              onPointerDown={() => setMove(-1, 0)}
+              onPointerUp={() => setMove(0, 0)}
+              onPointerLeave={() => setMove(0, 0)}
+              className="h-8 w-8 rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
+            >
+              ←
+            </button>
+            <button
+              type="button"
+              aria-label="Move South"
+              onPointerDown={() => setMove(0, 1)}
+              onPointerUp={() => setMove(0, 0)}
+              onPointerLeave={() => setMove(0, 0)}
+              className="h-8 w-8 rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
+            >
+              ↓
+            </button>
+            <button
+              type="button"
+              aria-label="Move East"
+              onPointerDown={() => setMove(1, 0)}
+              onPointerUp={() => setMove(0, 0)}
+              onPointerLeave={() => setMove(0, 0)}
+              className="h-8 w-8 rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
+            >
+              →
+            </button>
+          </div>
+
+          {/* Interact Button */}
+          {state.nearestPrompt && !state.encounter ? (
+            <Button
+              type="button"
+              onClick={() => sceneRef.current?.triggerInteract()}
+              className="pointer-events-auto bg-amber-400 font-bold text-slate-950 shadow-xl hover:bg-amber-300"
+            >
+              <Trees className="h-4 w-4" aria-hidden="true" />
+              <span>[E] {state.nearestPrompt}</span>
+            </Button>
+          ) : null}
+        </div>
+
+        {/* Question Encounter Overlay */}
+        {state.encounter ? (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={state.encounter.title}
+            className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+          >
+            <div className="w-full max-w-md rounded-2xl border-2 border-amber-400/80 bg-gradient-to-b from-slate-900 to-slate-950 p-5 shadow-2xl sm:p-6">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase text-amber-200">
+                  <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  {state.encounter.title}
+                </span>
+                <span className="font-mono text-[11px] uppercase text-slate-400">
+                  {state.encounter.direction}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-slate-300">
+                {state.encounter.subtitle}
+              </p>
+              <p className="mt-3 text-base font-bold leading-snug text-white sm:text-lg">
+                {state.encounter.question.prompt}
+              </p>
+
+              <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                {state.encounter.question.options.map((option, idx) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => engine.answerEncounter(idx)}
+                    className="flex items-center gap-2.5 rounded-xl border border-slate-700 bg-slate-800/90 px-3.5 py-2.5 text-left text-sm font-semibold text-slate-100 transition-all hover:border-amber-400 hover:bg-slate-800"
+                  >
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-950/80 font-mono text-xs font-bold text-amber-300">
+                      {idx + 1}
+                    </span>
+                    <span>{option}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400">
+                <span>Press [1]–[4] or click an answer</span>
+                <button
+                  type="button"
+                  onClick={() => engine.closeEncounter()}
+                  className="text-slate-300 underline hover:text-white"
+                >
+                  Retreat [Esc]
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Victory Overlay */}
+        {state.victory ? (
+          <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+            <div className="max-w-md space-y-3 rounded-2xl border-2 border-emerald-400 bg-slate-900 p-6 text-center shadow-2xl">
+              <p className="font-mono text-xs font-bold uppercase tracking-widest text-emerald-300">
+                ★ Open World Quest Complete! ★
+              </p>
+              <h3 className="text-2xl font-extrabold text-white">
+                All 4 Realm Monsters Defeated!
+              </h3>
+              <p className="text-sm text-slate-300">
+                You pulled {state.treesPulled} trees, broke {state.rocksCleared} rocks,
+                cleared {state.shrinesCleared}/{state.totalShrines} directional shrines,
+                and conquered North, East, South, and West!
+              </p>
+              <Button
+                type="button"
+                onClick={() => engine.reset()}
+                className="bg-amber-400 font-bold text-slate-950 hover:bg-amber-300"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                <span>Play Again</span>
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {/* Bottom Event Log */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-700/80 bg-slate-900/90 px-4 py-2 text-xs text-slate-300">
+        <span>{state.lastMessage}</span>
+        <span className="font-mono text-[11px] text-slate-400">
+          Move: WASD / Arrows · Interact: [E] / [Space]
+        </span>
+      </div>
+    </div>
+  );
+}

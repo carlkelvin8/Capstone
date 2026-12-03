@@ -1,8 +1,10 @@
+import {newBankPractice,bankPracticeConfig} from "@/modules/learning-content/question-bank";
 import { isSupabaseConfigured } from "@/shared/config/env";
 import { AppError } from "@/shared/errors/app-error";
 import type { UserRole } from "@/shared/supabase/types";
 import { withPerKeyLock } from "@/modules/quest-engine/state-machine";
 import { assertMiniGamePlayAccess } from "./auth";
+import { getStudentLessonDetail } from "@/modules/learning-content/student-modules";
 import {
   awardStandaloneMiniGameXpIdempotent,
   fetchAuthoritativeMiniGameById,
@@ -79,7 +81,9 @@ export async function getAuthorizedMiniGameSession(
   }
 
   const plugin = getMiniGameTemplatePlugin(row.game_type);
-  const payload = plugin.buildStudentPayload(row.config_json, row.game_type);
+  if (role === "student" && row.lesson_id) await getStudentLessonDetail(actorId, row.lesson_id);
+  const practice = await newBankPractice(actorId,row.id,row.created_by,row.config_json);
+  const payload = {...plugin.buildStudentPayload(practice.config, row.game_type),practiceSessionId:practice.practiceSessionId};
 
   return {
     id: row.id,
@@ -128,9 +132,11 @@ export async function submitAndVerifyMiniGameAttempt(
     }
 
     const passingScore = row.passing_score ?? 70;
+    if (row.lesson_id) await getStudentLessonDetail(studentId, row.lesson_id);
     const plugin = getMiniGameTemplatePlugin(row.game_type);
+    const verifiedConfig = await bankPracticeConfig(studentId,row.id,row.config_json,input.submission);
     const evaluation = plugin.evaluateSubmission(
-      row.config_json,
+      verifiedConfig,
       input.submission,
       passingScore,
       row.game_type

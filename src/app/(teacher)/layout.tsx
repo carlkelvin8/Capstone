@@ -23,7 +23,7 @@ export default async function TeacherLayout({
       portalLabel="Teacher"
       userDisplayName={session.profile.full_name}
       userRole={session.profile.role}
-      navItems={TEACHER_NAV}
+      navItems={session.profile.role === "admin" ? [{href: "/admin/content", label: "Admin Content", icon: "content"}, ...TEACHER_NAV] : TEACHER_NAV}
       layout="sidebar"
       onSignOutAction={logoutAction}
     >

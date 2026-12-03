@@ -15,6 +15,7 @@ export function PhaserGameContainer({ payload, bus }: PhaserGameContainerProps) 
 
   useEffect(() => {
     let cancelled = false;
+    let resizeObserver: ResizeObserver | null = null;
 
     async function mountPhaser() {
       if (!containerRef.current || gameRef.current) return;
@@ -36,7 +37,7 @@ export function PhaserGameContainer({ payload, bus }: PhaserGameContainerProps) 
       const Phaser = (PhaserModule.default ?? PhaserModule) as typeof import("phaser");
       const game = new Phaser.Game({
         type: Phaser.AUTO,
-        width: 800,
+        width: Math.max(1, Math.round(384 * containerRef.current.clientWidth / Math.max(1, containerRef.current.clientHeight))),
         height: 384,
         parent: containerRef.current,
         backgroundColor: "#e2e8f0",
@@ -66,6 +67,15 @@ export function PhaserGameContainer({ payload, bus }: PhaserGameContainerProps) 
       });
 
       gameRef.current = game;
+      // Keep the same vertical world view while expanding the camera horizontally.
+      resizeObserver = new ResizeObserver(([entry]) => {
+        if (!entry) return;
+        const { width, height } = entry.contentRect;
+        if (width > 0 && height > 0) {
+          game.scale.resize(Math.max(1, Math.round(384 * width / height)), 384);
+        }
+      });
+      resizeObserver.observe(containerRef.current);
     }
 
     void mountPhaser().catch(() => {
@@ -74,6 +84,7 @@ export function PhaserGameContainer({ payload, bus }: PhaserGameContainerProps) 
 
     return () => {
       cancelled = true;
+      resizeObserver?.disconnect();
       if (gameRef.current) {
         gameRef.current.destroy(true);
         gameRef.current = null;

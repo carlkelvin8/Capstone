@@ -30,15 +30,15 @@ import {
 
 export type CanonicalTemplateSlug = "multiple_choice" | "matching" | "sorting";
 
-export type AnyStudentMiniGamePayload =
+export type AnyStudentMiniGamePayload = (
   | MultipleChoiceStudentPayload
   | MatchingStudentPayload
-  | SortingStudentPayload;
+  | SortingStudentPayload) & {practiceSessionId?: string};
 
-export type AnyMiniGameSubmission =
+export type AnyMiniGameSubmission = (
   | MultipleChoiceSubmission
   | MatchingSubmission
-  | SortingSubmission;
+  | SortingSubmission) & {_practiceSessionId?: string};
 
 export interface MiniGameTemplatePlugin {
   slug: CanonicalTemplateSlug;

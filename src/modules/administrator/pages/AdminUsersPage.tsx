@@ -32,6 +32,7 @@ export async function AdminUsersPage({
           </Button>
         }
       />
+      <Button asChild variant="outline"><Link href="/admin/users/import">Bulk CSV Import & Enroll</Link></Button>
       <UserFiltersBar
         initialQuery={filters.q ?? ""}
         initialRole={filters.role ?? "all"}

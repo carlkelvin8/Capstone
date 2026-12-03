@@ -54,6 +54,16 @@ export function getSqliteDb(): DatabaseSync {
   if (!hasProfiles) {
     initializeSqliteSchema(db);
   }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS class_updates (id TEXT PRIMARY KEY, classroom_id TEXT REFERENCES classrooms(id), author_id TEXT NOT NULL REFERENCES profiles(id), kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', target_id TEXT, starts_at TEXT, ends_at TEXT, amount INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS class_updates_class ON class_updates(classroom_id, created_at);
+    CREATE UNIQUE INDEX IF NOT EXISTS class_updates_mission_once ON class_updates(classroom_id,kind,target_id) WHERE kind IN ('quest','assessment');
+    CREATE INDEX IF NOT EXISTS class_updates_target ON class_updates(kind,target_id);
+    CREATE TABLE IF NOT EXISTS question_bank (id TEXT PRIMARY KEY, author_id TEXT NOT NULL REFERENCES profiles(id), subject_id TEXT NOT NULL REFERENCES subjects(id), topic TEXT NOT NULL, difficulty TEXT NOT NULL, prompt TEXT NOT NULL, options_json TEXT NOT NULL, correct_index INTEGER NOT NULL, explanation TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS question_bank_author_filter ON question_bank(author_id, subject_id, difficulty);
+    CREATE TABLE IF NOT EXISTS practice_sessions (id TEXT PRIMARY KEY, student_id TEXT NOT NULL REFERENCES profiles(id), mini_game_id TEXT NOT NULL REFERENCES mini_games(id), config_json TEXT NOT NULL, created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS quiz_blueprints (id TEXT PRIMARY KEY, assessment_id TEXT NOT NULL UNIQUE REFERENCES assessments(id), author_id TEXT NOT NULL REFERENCES profiles(id), question_ids TEXT NOT NULL, question_count INTEGER NOT NULL, created_at TEXT NOT NULL);
+  `);
   seedLocalDevelopmentData(db);
   seedAdditionalWorldQuests(db);
 

@@ -16,7 +16,7 @@ export default async function TeacherCreateUnitRoute() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Add Learning Unit"
+        title="Add Subject Module"
         description="Create a curriculum unit linked to a grade level, subject, and game world."
       />
       <UnitForm

@@ -7,36 +7,46 @@ import { Button } from "@/shared/ui/button";
 import { ErrorState } from "@/shared/ui/error-state";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { saveLessonCmsAction, uploadEducationalAssetAction } from "../actions";
+import { saveLessonCmsAction } from "../actions";
+import { MEDIA_ACCEPT } from "../media-validation";
 import type { LessonCmsRecord } from "../db";
 import { LEARNING_CONTENT_ROUTES } from "../routes";
 
 interface LessonFormProps {
   initial?: LessonCmsRecord;
   units: Array<{ id: string; title: string }>;
+  moduleId?: string;
 }
 
-export function LessonForm({ initial, units }: LessonFormProps) {
+export function LessonForm({ initial, units, moduleId }: LessonFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [imageUrl, setImageUrl] = useState(initial?.image_url ?? "");
+  const [imageUrl] = useState(initial?.image_url ?? "");
   const [uploading, setUploading] = useState(false);
+  const [attachments, setAttachments] = useState<string[]>((initial?.resource_urls ?? []).filter(url => url.startsWith("/api/learning-assets/")));
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files ?? []);
+    if (!files.length) return;
     setErrorMessage(null);
     setUploading(true);
-    const fd = new FormData();
-    fd.set("file", file);
-    const res = await uploadEducationalAssetAction(fd);
-    setUploading(false);
-    if (!res.ok || !res.data) {
-      setErrorMessage(res.error?.message ?? "File upload failed.");
-      return;
+    try {
+      if (attachments.length + files.length > 30) throw new Error("Attach at most 30 files per lesson.");
+      for (const file of files) {
+        const fd = new FormData();
+        fd.set("file", file);
+        const response = await fetch("/api/learning-assets", { method: "POST", body: fd });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error ?? "File upload failed.");
+        setAttachments(current => [...current, result.url]);
+      }
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "File upload failed.");
+    } finally {
+      setUploading(false);
+      e.target.value = "";
     }
-    setImageUrl(res.data.publicUrl);
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -59,16 +69,17 @@ export function LessonForm({ initial, units }: LessonFormProps) {
     <form onSubmit={handleSubmit} className="max-w-xl space-y-4">
       {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
       <input type="hidden" name="imageUrl" value={imageUrl} />
+      {attachments.map(url => <input key={url} type="hidden" name="attachmentUrls" value={url} />)}
       {errorMessage ? (
         <ErrorState title="Save failed" message={errorMessage} />
       ) : null}
 
       <div className="space-y-1.5">
-        <Label htmlFor="moduleId">Learning Unit</Label>
+        <Label htmlFor="moduleId">Subject Module</Label>
         <select
           id="moduleId"
           name="moduleId"
-          defaultValue={initial?.module_id ?? units[0]?.id ?? ""}
+          defaultValue={initial?.module_id ?? moduleId ?? units[0]?.id ?? ""}
           required
           className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
@@ -143,15 +154,24 @@ export function LessonForm({ initial, units }: LessonFormProps) {
 
       <div className="space-y-1.5">
         <Label htmlFor="assetUpload">
-          Educational Image (PNG, JPEG, WEBP, or PDF up to 5 MB)
+          Lesson files and media
         </Label>
         <Input
           id="assetUpload"
           type="file"
-          accept="image/png,image/jpeg,image/webp,application/pdf"
+          accept={MEDIA_ACCEPT}
+          multiple
           onChange={handleFileChange}
-          disabled={uploading}
+          disabled={uploading || isPending}
         />
+        <p className="text-xs text-muted-foreground">PDF, DOCX, PPTX, XLSX, TXT, images, video (MP4/WebM), and audio (MP3/WAV/OGG). Up to 25 MB per file, or 100 MB per video. Up to 30 attachments.</p>
+        {uploading ? <p role="status" className="text-sm">Uploading files…</p> : null}
+        <ul className="space-y-2 text-sm">
+          {attachments.map(url => <li key={url} className="flex items-center justify-between gap-3 rounded border p-2">
+            <a href={url} target="_blank" rel="noopener noreferrer" className="truncate underline">{url.split("/").pop()?.slice(37)}</a>
+            <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => setAttachments(current => current.filter(item => item !== url))}>Remove</Button>
+          </li>)}
+        </ul>
         {imageUrl ? (
           <p className="text-xs text-muted-foreground break-all">
             Attached: {imageUrl}
@@ -167,7 +187,7 @@ export function LessonForm({ initial, units }: LessonFormProps) {
           id="resourceUrlsText"
           name="resourceUrlsText"
           rows={2}
-          defaultValue={(initial?.resource_urls ?? []).join("\n")}
+          defaultValue={(initial?.resource_urls ?? []).filter(url => !url.startsWith("/api/learning-assets/")).join("\n")}
           className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           placeholder="https://example.edu/fraction-guide"
         />

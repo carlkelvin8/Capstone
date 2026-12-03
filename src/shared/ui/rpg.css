@@ -877,7 +877,7 @@ html[data-rpg-paused="true"] .rpg-vortex-star {
   box-shadow:0 10px 45px #0007;
   border-radius:6px;
   width:100%;
-  height:clamp(280px,calc(100dvh - 440px),430px);
+  height:clamp(360px,calc(100dvh - 420px),650px);
   display:flex;
   align-items:center;
   justify-content:center;
@@ -888,6 +888,54 @@ html[data-rpg-paused="true"] .rpg-vortex-star {
   height:100%!important;
   object-fit:contain;
   display:block
+}
+.rpg-app--playing {
+  height:100dvh;
+  min-height:0;
+  overflow:hidden;
+}
+.rpg-app--playing > main {
+  height:100%;
+  min-height:0;
+  padding:0;
+  animation:none;
+}
+.rpg-world-page {
+  height:100%;
+}
+.rpg-world-page .rpg-gameplay,
+.rpg-gameplay:fullscreen {
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  width:100vw;
+  height:100dvh;
+  overflow:hidden;
+  padding:8px;
+  border:0;
+  border-radius:0;
+  background:#081319;
+}
+.rpg-world-page .rpg-gameplay > *,
+.rpg-gameplay:fullscreen > * {
+  flex-shrink:0;
+  margin-top:0;
+  margin-bottom:0;
+}
+.rpg-world-page .rpg-gameplay > .rpg-gameplay-stage,
+.rpg-gameplay:fullscreen > .rpg-gameplay-stage {
+  flex:1 1 auto;
+  min-height:0;
+}
+.rpg-world-page .rpg-gameplay [aria-label$="game canvas"],
+.rpg-gameplay:fullscreen [aria-label$="game canvas"] {
+  height:100%;
+  min-height:0;
+}
+.rpg-gameplay:fullscreen > p:last-of-type {
+  flex:0 0 auto;
+  margin:0;
 }
 .rpg-gameplay .rpg-objectives {
   position:relative;

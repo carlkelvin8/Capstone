@@ -36,7 +36,7 @@ export function UnitForm({
     startTransition(async () => {
       const res = await saveLearningUnitAction(formData);
       if (!res.ok || !res.data) {
-        setErrorMessage(res.error?.message ?? "Failed to save learning unit.");
+        setErrorMessage(res.error?.message ?? "Failed to save subject module.");
         return;
       }
       router.push(LEARNING_CONTENT_ROUTES.unitDetail(res.data.id));
@@ -158,7 +158,7 @@ export function UnitForm({
 
       <div className="flex items-center gap-3 pt-2">
         <Button type="submit" disabled={isPending}>
-          {isPending ? "Saving..." : "Save Learning Unit"}
+          {isPending ? "Saving..." : "Save Subject Module"}
         </Button>
         <Button asChild variant="outline">
           <Link href={LEARNING_CONTENT_ROUTES.units}>Cancel</Link>

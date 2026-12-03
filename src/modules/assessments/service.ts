@@ -1,3 +1,5 @@
+import {assessmentBankSnapshot} from "@/modules/learning-content/question-bank";
+import {assertContentUnlocked} from "@/modules/classroom-management/school-tools";
 import { isSupabaseConfigured } from "@/shared/config/env";
 import { AppError } from "@/shared/errors/app-error";
 import type { AssessmentType, UserRole } from "@/shared/supabase/types";
@@ -137,6 +139,7 @@ export async function startOrResumeAssessmentSession(
   }
 
   const input = startAssessmentSessionSchema.parse(rawInput);
+  await assertContentUnlocked(studentId,"assessment",input.assessmentId);
 
   return withPerKeyLock(
     `assessment-start:${studentId}:${input.assessmentId}`,
@@ -221,7 +224,7 @@ export async function startOrResumeAssessmentSession(
           assignedBoss?.default_visual_health ??
           100,
         studentMaxHp: bundle.assessment.student_max_hp ?? 100,
-        questionsSnapshot: bundle.questions,
+        questionsSnapshot: await assessmentBankSnapshot(bundle.assessment.id,studentId,bundle.questions),
       });
 
       return buildSessionView({
@@ -254,6 +257,7 @@ export async function submitAssessmentQuestionAnswer(
     }
 
     assertAssessmentSessionOwnership(session.student_id, studentId, role);
+    await assertContentUnlocked(studentId,"assessment",session.assessment_id);
 
     if (session.status !== "in_progress") {
       throw new AppError(

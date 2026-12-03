@@ -6,6 +6,7 @@ import { PageHeader } from "@/shared/ui/page-header";
 import { requireRole } from "@/modules/authentication/auth";
 import { LEARNING_CONTENT_ROUTES } from "@/modules/learning-content/routes";
 import { getAuthorizedLessonDetail } from "@/modules/learning-content/service";
+import { LessonMaterials } from "@/modules/learning-content/components/LessonMaterials";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -64,6 +65,8 @@ export default async function TeacherLessonDetailRoute({ params }: Props) {
               {lesson.body_markdown}
             </p>
           </div>
+          <LessonMaterials urls={lesson.resource_urls ?? []} imageUrl={lesson.image_url} />
+          <Button asChild variant="outline"><Link href={`/teacher/content/mini-games/create?lessonId=${lesson.id}`}>Add Learning Activity</Link></Button>
         </CardContent>
       </Card>
     </div>

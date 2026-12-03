@@ -15,6 +15,10 @@ import {
 } from "./session";
 
 const VALID_TABLES = new Set([
+  "practice_sessions",
+  "class_updates",
+  "question_bank",
+  "quiz_blueprints",
   "local_auth_users",
   "profiles",
   "account_invitations",
@@ -52,6 +56,7 @@ const VALID_TABLES = new Set([
 ]);
 
 const JSON_COLUMNS = new Set([
+  "question_ids",
   "options_json",
   "answers_json",
   "feedback_snapshot_json",
@@ -277,6 +282,7 @@ function enrichWithRelations(
 }
 
 type WhereFilter =
+  | { type: "compare"; col: string; val: unknown; op: ">=" | "<" }
   | { type: "eq"; col: string; val: unknown }
   | { type: "in"; col: string; vals: unknown[] }
   | { type: "ilike"; col: string; pattern: string }
@@ -353,6 +359,18 @@ class SqliteQueryBuilder {
     return this;
   }
 
+  is(col: string, val: null | boolean): this { return this.eq(col, val); }
+
+  gte(col: string, val: unknown): this {
+    this.filters.push({type: "compare", col, val, op: ">="});
+    return this;
+  }
+
+  lt(col: string, val: unknown): this {
+    this.filters.push({type: "compare", col, val, op: "<"});
+    return this;
+  }
+
   in(col: string, vals: unknown[]): this {
     this.filters.push({ type: "in", col, vals });
     return this;
@@ -414,6 +432,10 @@ class SqliteQueryBuilder {
           clauses.push(`${col} = ?`);
           params.push(serializeValue(col, f.val));
         }
+      } else if (f.type === "compare") {
+        const col = assertSafeIdent(f.col);
+        clauses.push(`${col} ${f.op} ?`);
+        params.push(serializeValue(col, f.val));
       } else if (f.type === "in") {
         const col = assertSafeIdent(f.col);
         if (f.vals.length === 0) {
@@ -739,7 +761,9 @@ function executeLocalRpc(
         }
       }
 
-      const xpDelta = Math.max(0, Math.round(xpOverride ?? 0));
+      const activeEvent = db.prepare("SELECT MAX(amount) AS multiplier FROM class_updates WHERE kind = 'event' AND classroom_id IS NULL AND starts_at <= ? AND ends_at > ?").get(now, now) as {multiplier: number | null};
+      const multiplier = sourceType === "milestone" ? 1 : Math.min(3, Math.max(1, activeEvent.multiplier ?? 1));
+      const xpDelta = Math.max(0, Math.round(xpOverride ?? 0)) * multiplier;
       if (xpDelta > 0) {
         db.prepare(
           "INSERT INTO student_xp_ledger (id, student_id, source_type, source_id, xp_delta, idempotency_key, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"

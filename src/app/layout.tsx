@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import { RpgSplashIntro } from "@/shared/ui/rpg-splash-intro";
 import { RpgSwordCursor } from "@/shared/ui/rpg-sword-cursor";
+import { AmbientMusicPlayer } from "@/game/audio/AmbientMusicPlayer";
 import "./globals.css";
 
 const inter = Inter({
@@ -32,6 +33,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-background font-sans text-foreground">
         <RpgSplashIntro />
         <RpgSwordCursor />
+        <AmbientMusicPlayer />
         {children}
       </body>
     </html>

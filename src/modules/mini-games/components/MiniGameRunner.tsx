@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { ErrorState } from "@/shared/ui/error-state";
 import type { QuestCompletionOutcome } from "@/modules/quest-engine/types";
-import { submitMiniGameAttemptAction } from "../actions";
+import { refreshPracticeAction, submitMiniGameAttemptAction } from "../actions";
 import type {
   AnyMiniGameSubmission,
   AnyStudentMiniGamePayload,
@@ -37,13 +37,15 @@ export function MiniGameRunner({
   title,
   instructions,
   passingScore,
-  payload,
+  payload: initialPayload,
   questId,
   worldId,
   onPassed,
   continueLabel = "Continue",
   onContinueAfterPass,
 }: MiniGameRunnerProps) {
+  const [payload,setPayload] = useState(initialPayload);
+  useEffect(() => setPayload(initialPayload), [initialPayload]);
   const [isPending, startTransition] = useTransition();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [result, setResult] = useState<MiniGameEvaluationResult | null>(null);
@@ -53,7 +55,7 @@ export function MiniGameRunner({
     startTransition(async () => {
       const res = await submitMiniGameAttemptAction({
         miniGameId,
-        submission,
+        submission: {...submission,_practiceSessionId:payload.practiceSessionId} as AnyMiniGameSubmission,
         questId,
         worldId,
       });
@@ -114,7 +116,7 @@ export function MiniGameRunner({
           isSubmitting={isPending}
           result={result}
           onSubmit={handleSubmit}
-          onRetry={() => setResult(null)}
+          onRetry={() => {if(!payload.practiceSessionId){setResult(null);return;} startTransition(async()=>{const refreshed=await refreshPracticeAction(miniGameId);if(refreshed.ok&&refreshed.data){setPayload(refreshed.data);setResult(null);}else setErrorMessage(refreshed.error?.message??"Unable to refresh practice.");});}}
         />
       ) : null}
 
@@ -124,7 +126,7 @@ export function MiniGameRunner({
           isSubmitting={isPending}
           result={result}
           onSubmit={handleSubmit}
-          onRetry={() => setResult(null)}
+          onRetry={() => {if(!payload.practiceSessionId){setResult(null);return;} startTransition(async()=>{const refreshed=await refreshPracticeAction(miniGameId);if(refreshed.ok&&refreshed.data){setPayload(refreshed.data);setResult(null);}else setErrorMessage(refreshed.error?.message??"Unable to refresh practice.");});}}
         />
       ) : null}
 
@@ -134,7 +136,7 @@ export function MiniGameRunner({
           isSubmitting={isPending}
           result={result}
           onSubmit={handleSubmit}
-          onRetry={() => setResult(null)}
+          onRetry={() => {if(!payload.practiceSessionId){setResult(null);return;} startTransition(async()=>{const refreshed=await refreshPracticeAction(miniGameId);if(refreshed.ok&&refreshed.data){setPayload(refreshed.data);setResult(null);}else setErrorMessage(refreshed.error?.message??"Unable to refresh practice.");});}}
         />
       ) : null}
 

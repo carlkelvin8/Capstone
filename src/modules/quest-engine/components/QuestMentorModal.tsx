@@ -181,7 +181,7 @@ export function QuestMentorModal({
         {quest && stage === "locked" ? (
           <div className="space-y-4 text-sm">
             <p className="rounded-md border bg-muted/30 p-3">
-              This quest is currently locked. Complete{" "}
+              This quest is currently locked. Check its class unlock date or complete{" "}
               <strong>{quest.prerequisiteQuestTitle ?? "the prior quest"}</strong>{" "}
               first to unlock these instructions.
             </p>

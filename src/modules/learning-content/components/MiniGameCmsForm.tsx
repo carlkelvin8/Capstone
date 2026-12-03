@@ -15,9 +15,10 @@ import { LEARNING_CONTENT_ROUTES } from "../routes";
 interface MiniGameCmsFormProps {
   initial?: MiniGameCmsRecord;
   lessons: Array<{ id: string; title: string }>;
+  lessonId?: string;
 }
 
-export function MiniGameCmsForm({ initial, lessons }: MiniGameCmsFormProps) {
+export function MiniGameCmsForm({ initial, lessons, lessonId }: MiniGameCmsFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -106,7 +107,7 @@ export function MiniGameCmsForm({ initial, lessons }: MiniGameCmsFormProps) {
           <select
             id="lessonId"
             name="lessonId"
-            defaultValue={initial?.lesson_id ?? ""}
+            defaultValue={initial?.lesson_id ?? lessonId ?? ""}
             className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="">Optional</option>

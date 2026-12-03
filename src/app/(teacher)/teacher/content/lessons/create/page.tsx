@@ -3,7 +3,7 @@ import { requireRole } from "@/modules/authentication/auth";
 import { LessonForm } from "@/modules/learning-content/components/LessonForm";
 import { getTeacherLearningModules } from "@/modules/learning-content/service";
 
-export default async function TeacherCreateLessonRoute() {
+export default async function TeacherCreateLessonRoute({ searchParams }: {searchParams: Promise<{moduleId?: string}>}) {
   const session = await requireRole(["teacher", "admin"]);
   const units = await getTeacherLearningModules(
     session.userId,
@@ -16,7 +16,7 @@ export default async function TeacherCreateLessonRoute() {
         title="Add Lesson"
         description="Create a guided lesson with instructions, educational images, and resources."
       />
-      <LessonForm units={units} />
+      <LessonForm units={units} moduleId={(await searchParams).moduleId} />
     </div>
   );
 }

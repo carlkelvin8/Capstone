@@ -53,7 +53,7 @@ export async function getTeacherLearningModules(
   assertContentAuthorAccess(role);
   const filters = cmsFilterSchema.parse(rawFilters);
   if (!isSupabaseConfigured()) return [];
-  return listLearningModulesByAuthor(authorId, filters);
+  return listLearningModulesByAuthor(role === "admin" ? null : authorId, filters);
 }
 
 export async function getAuthorizedUnitDetail(
@@ -79,7 +79,7 @@ export async function getTeacherLessons(
   assertContentAuthorAccess(role);
   const filters = cmsFilterSchema.parse(rawFilters);
   if (!isSupabaseConfigured()) return [];
-  return listLessonsByAuthor(authorId, filters);
+  return listLessonsByAuthor(role === "admin" ? null : authorId, filters);
 }
 
 export async function getAuthorizedLessonDetail(

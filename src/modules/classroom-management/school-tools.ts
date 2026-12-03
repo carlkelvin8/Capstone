@@ -1,0 +1,101 @@
+import { z } from "zod";
+import { AppError } from "@/shared/errors/app-error";
+import { createSupabaseServerClient } from "@/shared/supabase/server";
+import { createSupabaseAdminClient } from "@/shared/supabase/admin";
+import { fetchStudentEnrollmentContext } from "@/modules/student/db";
+import type { UserRole } from "@/shared/supabase/types";
+export interface ClassUpdate {
+    id: string;
+    classroom_id: string | null;
+    author_id: string;
+    kind: "announcement" | "quest" | "assessment" | "goal" | "event";
+    title: string;
+    body: string;
+    target_id: string | null;
+    starts_at: string | null;
+    ends_at: string | null;
+    amount: number;
+    created_at: string;
+}
+export const updateSchema = z.object({ classroomId: z.string().uuid().nullable(), kind: z.enum(["announcement", "quest", "assessment", "goal", "event"]), title: z.string().trim().min(3).max(120), body: z.string().trim().max(3000), targetId: z.string().uuid().nullable(), startsAt: z.string().datetime().nullable(), endsAt: z.string().datetime().nullable(), amount: z.coerce.number().int().min(1).max(1000000) }).superRefine((v, c) => {
+    if (v.startsAt && v.endsAt && v.endsAt <= v.startsAt)
+        c.addIssue({ code: "custom", message: "End/due date must be after the unlock/start date." });
+    if (["goal", "event"].includes(v.kind) && (!v.startsAt || !v.endsAt))
+        c.addIssue({ code: "custom", message: "Set both start and end dates." });
+    if (v.kind === "goal" && v.startsAt && v.endsAt && Date.parse(v.endsAt) - Date.parse(v.startsAt) > 7 * 86400000)
+        c.addIssue({ code: "custom", message: "A weekly goal may span at most seven days." });
+    if (v.kind === "event" && (v.classroomId || v.amount > 3))
+        c.addIssue({ code: "custom", message: "School events allow a 1–3x multiplier." });
+    if (["quest", "assessment", "goal"].includes(v.kind) && !v.classroomId)
+        c.addIssue({ code: "custom", message: "Select a class." });
+    if (["quest", "assessment"].includes(v.kind) && !v.targetId)
+        c.addIssue({ code: "custom", message: "Select published content." });
+});
+export function schoolDate(value: string) { if (!value)
+    return null; const date = new Date(value + "+08:00"); if (!Number.isFinite(date.getTime()))
+    throw new Error("Invalid Manila date/time."); return date.toISOString(); }
+export async function requireClassOwner(actorId: string, role: UserRole, classroomId: string) {
+    if (!["teacher", "admin"].includes(role))
+        throw new AppError("FORBIDDEN", "Teacher access required.");
+    const db = await createSupabaseServerClient();
+    const result = await db.from("classrooms").select("id, teacher_id, is_archived").eq("id", classroomId).maybeSingle();
+    if (result.error || !result.data || result.data.is_archived || (role !== "admin" && result.data.teacher_id !== actorId))
+        throw new AppError("FORBIDDEN", "You cannot manage this class.");
+    return result.data;
+}
+export async function listClassUpdates(actorId: string, role: UserRole, classroomId: string) { await requireClassOwner(actorId, role, classroomId); const db = await createSupabaseServerClient(); const result = await db.from("class_updates").select("*").eq("classroom_id", classroomId).order("created_at", { ascending: false }); if (result.error)
+    throw new Error("Could not load class updates. Apply school-tools migrations."); return (result.data ?? []) as ClassUpdate[]; }
+export async function assertContentUnlocked(studentId: string, kind: "quest" | "assessment", targetId: string) {
+    const context = await fetchStudentEnrollmentContext(studentId);
+    if (!context.classroomIds.length)
+        return;
+    const db = await createSupabaseServerClient();
+    const result = await db.from("class_updates").select("starts_at").eq("kind", kind).eq("target_id", targetId).in("classroom_id", context.classroomIds);
+    if (result.error)
+        throw new AppError("DATABASE_ERROR", "Unable to check content schedule.");
+    if (result.data?.length && result.data.every(row => row.starts_at && Date.parse(row.starts_at) > Date.now()))
+        throw new AppError("FORBIDDEN", "This class mission has not unlocked yet.");
+}
+export async function goalProgress(entry: ClassUpdate) {
+    if (entry.kind !== "goal" || !entry.classroom_id || !entry.starts_at || !entry.ends_at)
+        return 0;
+    const db = createSupabaseAdminClient();
+    const enrolled = await db.from("classroom_enrollments").select("student_id, enrolled_at").eq("classroom_id", entry.classroom_id);
+    if (enrolled.error)
+        throw new Error("Unable to read goal roster.");
+    const rows = (enrolled.data ?? []) as Array<{
+        student_id: string;
+        enrolled_at: string;
+    }>;
+    if (!rows.length)
+        return 0;
+    const earned = await db.from("student_xp_ledger").select("student_id, xp_delta, created_at").in("student_id", rows.map(e => e.student_id)).gte("created_at", entry.starts_at).lt("created_at", entry.ends_at);
+    if (earned.error)
+        throw new Error("Unable to read class XP.");
+    const joined = new Map(rows.map(r => [r.student_id, Date.parse(r.enrolled_at)]));
+    return (earned.data ?? []).reduce((sum, row) => sum + (Date.parse(row.created_at) >= (joined.get(row.student_id) ?? Infinity) ? Math.max(0, row.xp_delta) : 0), 0);
+}
+export async function getSchoolFeed(actorId: string, role: UserRole) {
+    const db = await createSupabaseServerClient();
+    let classIds: string[] = [];
+    if (role === "student")
+        classIds = (await fetchStudentEnrollmentContext(actorId)).classroomIds;
+    if (role === "teacher") {
+        const classes = await db.from("classrooms").select("id").eq("teacher_id", actorId).eq("is_archived", false);
+        if (classes.error)
+            throw new Error("Unable to load teacher classes.");
+        classIds = (classes.data ?? []).map(c => c.id);
+    }
+    const school = await db.from("class_updates").select("*").is("classroom_id", null).order("created_at", { ascending: false });
+    if (school.error)
+        throw new Error("Unable to load announcements. Apply school-tools migrations.");
+    let entries = (school.data ?? []) as ClassUpdate[];
+    if (classIds.length) {
+        const classes = await db.from("class_updates").select("*").in("classroom_id", classIds);
+        if (classes.error)
+            throw new Error("Unable to load class missions.");
+        entries = entries.concat((classes.data ?? []) as ClassUpdate[]);
+    }
+    const now = Date.now();
+    return entries.filter(e => ["quest", "assessment"].includes(e.kind) || ((!e.starts_at || Date.parse(e.starts_at) <= now) && (!e.ends_at || Date.parse(e.ends_at) > now))).sort((a, b) => (a.ends_at ?? "9999").localeCompare(b.ends_at ?? "9999"));
+}

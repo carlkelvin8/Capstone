@@ -1,8 +1,9 @@
 "use client";
 
-import { RotateCcw, Sparkles } from "lucide-react";
+import { ArrowLeft, RotateCcw, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { questSfx } from "@/game/audio/sound-effects";
 import { bossForSubject } from "@/game/quest-run/boss-for-subject";
 import {
@@ -37,6 +38,7 @@ export function SideScrollingWorldPlayer({
   exitHref,
 }: SideScrollingWorldPlayerProps) {
   const router = useRouter();
+  const gameplayRef = useRef<HTMLDivElement | null>(null);
   const bus = useMemo(() => new GameEventBus(), []);
   const worldBoss = useMemo(
     () => bossForSubject(payload.subjectName),
@@ -46,6 +48,7 @@ export function SideScrollingWorldPlayer({
     SPECIAL_MOVE_NAMES[payload.selectedCharacter.slug] ?? "Special Strike";
 
   const [ready, setReady] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [promptTarget, setPromptTarget] = useState<InteractionTarget | null>(
     null
@@ -64,6 +67,27 @@ export function SideScrollingWorldPlayer({
     setLiveXp(payload.studentXp);
     setLiveLevel(payload.studentLevel);
   }, [payload.studentXp, payload.studentLevel]);
+
+  useEffect(() => {
+    function syncFullscreenState() {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    }
+
+    document.addEventListener("fullscreenchange", syncFullscreenState);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreenState);
+  }, []);
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch {
+      setRewardToast("Browser fullscreen is unavailable. You can keep playing in the full game view.");
+    }
+  }
 
   useEffect(() => {
     if (!rewardToast) return;
@@ -161,7 +185,14 @@ export function SideScrollingWorldPlayer({
     : 100;
 
   return (
-    <div className="rpg-gameplay space-y-3">
+    <div ref={gameplayRef} className="rpg-gameplay space-y-3">
+      <div className="rpg-gameplay-heading flex items-center gap-3 text-xs">
+        <Link href={exitHref} className="inline-flex items-center gap-1 rounded px-2 py-1 hover:bg-white/10">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back
+        </Link>
+        <span className="font-semibold">{payload.worldTitle}</span>
+      </div>
       <GameHud
         level={liveLevel}
         xp={liveXp}
@@ -170,6 +201,8 @@ export function SideScrollingWorldPlayer({
         onPause={() => bus.emit("pause:toggle", true)}
         onInteract={() => bus.emit("interact:trigger")}
         onResetScene={() => bus.emit("scene:reset")}
+        onToggleFullscreen={toggleFullscreen}
+        isFullscreen={isFullscreen}
       />
 
           {/* Live In-World Kalaban XP & Special Charge Status Bar */}
@@ -268,7 +301,7 @@ export function SideScrollingWorldPlayer({
           ) : null}
 
           {/* World Canvas + Live Pop-Up Question & Victory Overlays */}
-          <div className="relative">
+          <div className="rpg-gameplay-stage relative">
             <PhaserGameContainer payload={payload} bus={bus} />
 
             {bossState?.status === "question" && pendingQuestion ? (

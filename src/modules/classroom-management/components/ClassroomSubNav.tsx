@@ -13,6 +13,7 @@ export function ClassroomSubNav({ classroomId }: ClassroomSubNavProps) {
   const pathname = usePathname();
 
   const items = [
+    {href: `/teacher/classes/${classroomId}/announcements`, label: "Announcements & Goals"},
     { href: CLASSROOM_ROUTES.detail(classroomId), label: "Details" },
     { href: CLASSROOM_ROUTES.students(classroomId), label: "Students" },
     { href: CLASSROOM_ROUTES.assignments(classroomId), label: "Assignments" },

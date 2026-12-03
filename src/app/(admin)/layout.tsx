@@ -6,8 +6,11 @@ import { ADMIN_ROUTES } from "@/modules/administrator/routes";
 
 const ADMIN_NAV: NavItem[] = [
   { href: ADMIN_ROUTES.overview, label: "Overview", icon: "overview" },
+  {href: "/admin/analytics",label:"Curriculum Analytics",icon:"progress"},
+  {href:"/admin/system/announcements",label:"Announcements & XP Events",icon:"system"},
   { href: ADMIN_ROUTES.users, label: "Users", icon: "users" },
   { href: ADMIN_ROUTES.academics, label: "Academics", icon: "academics" },
+  { href: "/admin/content", label: "Learning Content", icon: "content" },
   { href: ADMIN_ROUTES.system, label: "System", icon: "system" },
 ];
 

@@ -1,3 +1,4 @@
+import { LessonMaterials } from "@/modules/learning-content/components/LessonMaterials";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { requireRole } from "@/modules/authentication/auth";
 import { StudentPreviewBanner } from "@/modules/learning-content/components/StudentPreviewBanner";
@@ -39,32 +40,7 @@ export default async function TeacherPreviewLessonRoute({ params }: Props) {
           <div className="whitespace-pre-wrap leading-relaxed">
             {lesson.body_markdown}
           </div>
-          {lesson.resource_urls.filter(
-            (url) => url.startsWith("https://") || url.startsWith("http://")
-          ).length > 0 ? (
-            <div>
-              <p className="font-medium">Approved Resources</p>
-              <ul className="mt-1 list-disc pl-5">
-                {lesson.resource_urls
-                  .filter(
-                    (url) =>
-                      url.startsWith("https://") || url.startsWith("http://")
-                  )
-                  .map((url, idx) => (
-                    <li key={idx}>
-                      <a
-                        href={url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary hover:underline"
-                      >
-                        {url}
-                      </a>
-                    </li>
-                  ))}
-              </ul>
-            </div>
-          ) : null}
+          <LessonMaterials urls={lesson.resource_urls ?? []} imageUrl={lesson.image_url} />
         </CardContent>
       </Card>
     </div>

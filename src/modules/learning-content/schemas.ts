@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isLessonResourceUrl } from "./media-validation";
 
 export const contentStatusSchema = z.enum(["draft", "published", "archived"]);
 
@@ -50,8 +51,9 @@ export const lessonCmsSchema = z.object({
       z
         .string()
         .trim()
-        .refine(isSafeHttpUrl, "Resource URLs must start with http:// or https://.")
+        .refine(isLessonResourceUrl, "Use an uploaded attachment or an http(s) resource URL.")
     )
+    .max(30)
     .default([]),
   status: contentStatusSchema.default("draft"),
 });

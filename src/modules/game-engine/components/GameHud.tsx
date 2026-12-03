@@ -1,6 +1,6 @@
 "use client";
 
-import { Pause, RotateCcw } from "lucide-react";
+import { Maximize2, Minimize2, Pause, RotateCcw } from "lucide-react";
 import { SfxToggleButton } from "@/game/audio/SfxToggleButton";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -14,6 +14,8 @@ interface GameHudProps {
   onPause: () => void;
   onInteract: () => void;
   onResetScene?: () => void;
+  onToggleFullscreen: () => void;
+  isFullscreen: boolean;
 }
 
 export function GameHud({
@@ -24,6 +26,8 @@ export function GameHud({
   onPause,
   onInteract,
   onResetScene,
+  onToggleFullscreen,
+  isFullscreen,
 }: GameHudProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-2.5 text-sm">
@@ -56,6 +60,19 @@ export function GameHud({
             <span>Reset Scene</span>
           </Button>
         ) : null}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onToggleFullscreen}
+          aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+        >
+          {isFullscreen ? (
+            <Minimize2 className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <Maximize2 className="h-4 w-4" aria-hidden="true" />
+          )}
+          <span>{isFullscreen ? "Exit Fullscreen" : "Fullscreen"}</span>
+        </Button>
         <SfxToggleButton />
         <Button
           variant="outline"

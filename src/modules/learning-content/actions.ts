@@ -56,6 +56,8 @@ function revalidatePortalContentCaches() {
   revalidatePath("/student", "layout");
   revalidatePath("/teacher/overview");
   revalidatePath("/admin/overview");
+  revalidatePath("/admin/content");
+  revalidatePath("/teacher/content/units", "layout");
 }
 
 // --- Secure Educational File Upload ---
@@ -308,10 +310,10 @@ export async function saveLessonCmsAction(
     const session = await requireAuthor();
     const id = formData.get("id")?.toString() || null;
     const rawUrls = formData.get("resourceUrlsText")?.toString() ?? "";
-    const resourceUrls = rawUrls
+    const resourceUrls = [...formData.getAll("attachmentUrls").map(String), ...rawUrls
       .split("\n")
       .map((s) => s.trim())
-      .filter(Boolean);
+      .filter(Boolean)];
 
     const parsed = lessonCmsSchema.safeParse({
       moduleId: formData.get("moduleId"),
@@ -330,6 +332,15 @@ export async function saveLessonCmsAction(
         "VALIDATION_ERROR",
         parsed.error.issues[0]?.message ?? "Invalid lesson details."
       );
+    }
+
+    const parentModule = await fetchLearningUnitById(parsed.data.moduleId);
+    if (!parentModule) throw new AppError("NOT_FOUND", "Parent module not found.");
+    assertContentOwnership(session.userId, parentModule.author_id, session.profile.role);
+    for (const url of parsed.data.resourceUrls) {
+      if (url.startsWith("/api/learning-assets/") && session.profile.role !== "admin" && !url.startsWith(`/api/learning-assets/${session.userId}/`)) {
+        throw new AppError("FORBIDDEN", "Only attach files uploaded by your account.");
+      }
     }
 
     if (parsed.data.status === "published") {
@@ -770,6 +781,12 @@ export async function saveMiniGameCmsAction(
       "mini_game",
       parsed.data.xpReward
     );
+
+    if (parsed.data.lessonId) {
+      const lesson = await fetchLessonById(parsed.data.lessonId);
+      if (!lesson) throw new AppError("NOT_FOUND", "Associated lesson not found.");
+      assertContentOwnership(session.userId, lesson.author_id, session.profile.role);
+    }
 
     let configJson: Record<string, unknown>;
     if (

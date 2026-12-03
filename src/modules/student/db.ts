@@ -78,7 +78,7 @@ export async function fetchStudentEnrollmentContext(studentId: string) {
   const { data: enrollments, error: enrollErr } = await supabase
     .from("classroom_enrollments")
     .select(
-      "classroom_id, classroom:classrooms(id, subject_id, is_archived)"
+      "classroom_id, classroom:classrooms(id, subject_id, grade_level_id, is_archived)"
     )
     .eq("student_id", studentId);
 
@@ -88,17 +88,20 @@ export async function fetchStudentEnrollmentContext(studentId: string) {
 
   const classroomIds: string[] = [];
   const enrolledSubjectIds = new Set<string>();
+  const enrolledSubjectGrades = new Set<string>();
 
   for (const row of enrollments ?? []) {
     const cls = row.classroom as unknown as {
       id: string;
       subject_id: string | null;
+      grade_level_id: string | null;
       is_archived: boolean;
     } | null;
     if (cls && !cls.is_archived) {
       classroomIds.push(cls.id);
       if (cls.subject_id) {
         enrolledSubjectIds.add(cls.subject_id);
+        if (cls.grade_level_id) enrolledSubjectGrades.add(`${cls.subject_id}:${cls.grade_level_id}`);
       }
     }
   }
@@ -128,6 +131,7 @@ export async function fetchStudentEnrollmentContext(studentId: string) {
   return {
     classroomIds,
     enrolledSubjectIds,
+    enrolledSubjectGrades,
     assignedModuleIds,
     assignedQuestIds,
   };

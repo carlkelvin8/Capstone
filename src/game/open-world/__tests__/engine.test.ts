@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { OpenWorldEngine } from "../engine";
+
+describe("OpenWorldEngine", () => {
+  it("tracks pulling trees and breaking rocks, including bonus discovery questions", () => {
+    const engine = new OpenWorldEngine();
+    const normalTree = engine
+      .getResources()
+      .find((r) => r.kind === "tree" && !r.hasQuestion)!;
+    const res1 = engine.interactResource(normalTree.id);
+    expect(res1).toEqual({ harvested: true, openedQuestion: false });
+    expect(engine.getState().treesPulled).toBe(1);
+    expect(engine.getState().wood).toBe(2);
+
+    const runeRock = engine
+      .getResources()
+      .find((r) => r.kind === "rock" && r.hasQuestion)!;
+    const res2 = engine.interactResource(runeRock.id);
+    expect(res2).toEqual({ harvested: true, openedQuestion: true });
+    expect(engine.getState().rocksCleared).toBe(1);
+    expect(engine.getState().encounter?.sourceKind).toBe("rock");
+
+    const enc = engine.getState().encounter!;
+    engine.answerEncounter(enc.question.correctIndex);
+    expect(engine.getState().stone).toBe(5);
+    expect(engine.getState().encounter).toBeNull();
+  });
+
+  it("provides compass readings for all 4 directional monsters and reaches victory when all are defeated", () => {
+    const engine = new OpenWorldEngine();
+    expect(engine.getState().compass).toHaveLength(4);
+    expect(engine.getState().nearestMonster).not.toBeNull();
+
+    for (const monster of engine.getMonsters()) {
+      expect(engine.openMonster(monster.id)).toBe(true);
+      while (engine.getState().encounter) {
+        const enc = engine.getState().encounter!;
+        engine.answerEncounter(enc.question.correctIndex);
+      }
+      expect(monster.defeated).toBe(true);
+    }
+
+    expect(engine.getState().monstersDefeated).toBe(4);
+    expect(engine.getState().victory).toBe(true);
+    expect(engine.getState().nearestMonster).toBeNull();
+  });
+});

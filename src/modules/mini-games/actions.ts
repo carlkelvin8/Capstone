@@ -13,6 +13,7 @@ import type { QuestCompletionOutcome } from "@/modules/quest-engine/types";
 import type { AnyMiniGameSubmission } from "./registry";
 import { MINI_GAMES_ROUTES } from "./routes";
 import {
+  getAuthorizedMiniGameSession,
   submitAndVerifyMiniGameAttempt,
   type SubmittedMiniGameOutcome,
 } from "./service";
@@ -76,4 +77,8 @@ export async function submitMiniGameAttemptAction(params: {
   } catch (error) {
     return errResult(error);
   }
+}
+
+export async function refreshPracticeAction(id:string){
+ try{const session=await getCurrentSession();if(!session)throw new Error("Sign in first.");const result=await getAuthorizedMiniGameSession(session.userId,session.profile.role,id);return okResult(result.payload);}catch(error){return errResult(error);}
 }

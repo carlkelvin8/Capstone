@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import { PageHeader } from "@/shared/ui/page-header";
 import { requireRole } from "@/modules/authentication/auth";
 import { CHARACTER_ROUTES } from "@/modules/characters/routes";
 import { getAuthorizedStudentSelectedCharacter } from "@/modules/characters/service";
@@ -32,11 +31,7 @@ export default async function StudentPlayWorldRoute({ params }: Props) {
   );
 
   return (
-    <div className="space-y-3">
-      <PageHeader
-        title={payload.worldTitle}
-        description={`${payload.subjectName}: Explore platforms, talk to guides, and complete quests.`}
-      />
+    <div className="rpg-world-page" aria-label={payload.worldTitle}>
       <SideScrollingWorldPlayer
         payload={payload}
         exitHref={STUDENT_ROUTES.worldDetail(payload.worldId)}

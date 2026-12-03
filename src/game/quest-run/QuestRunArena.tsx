@@ -1,8 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { RotateCcw, Sparkles, Zap } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Maximize2, Minimize2, RotateCcw, Sparkles, Zap } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { PlayableCharacterDefinition } from "@/modules/characters/registry";
 import { SfxToggleButton } from "@/game/audio/SfxToggleButton";
 import { Button } from "@/shared/ui/button";
@@ -27,8 +27,31 @@ export function QuestRunArena({
   character,
   onBackToExplore,
 }: QuestRunArenaProps) {
+  const arenaRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<QuestRunScene | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const toggleFullscreen = useCallback(async () => {
+    if (typeof document === "undefined") return;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (arenaRef.current?.requestFullscreen) {
+        await arenaRef.current.requestFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen errors if blocked by browser policy
+    }
+  }, []);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, []);
 
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
     if (
@@ -156,7 +179,15 @@ export function QuestRunArena({
   const pending = state.pendingQuestion;
 
   return (
-    <div className="space-y-3" data-testid="quest-run-arena">
+    <div
+      ref={arenaRef}
+      className={
+        isFullscreen
+          ? "flex h-screen w-screen flex-col gap-3 bg-slate-950 p-3"
+          : "space-y-3"
+      }
+      data-testid="quest-run-arena"
+    >
       {/* Arcade Top Status & Reset HUD */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700/80 bg-slate-900/95 px-4 py-3 text-slate-100 shadow-lg">
         {/* Hero Hearts + Streak + Special Charge */}
@@ -270,14 +301,41 @@ export function QuestRunArena({
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Reset Scene [R]</span>
           </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void toggleFullscreen()}
+            aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+            className="border-slate-700 bg-slate-800 text-xs text-slate-200 hover:bg-slate-700"
+          >
+            {isFullscreen ? (
+              <>
+                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Exit Fullscreen</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Fullscreen</span>
+              </>
+            )}
+          </Button>
         </div>
       </div>
 
       {/* Main 2D Mario x Flappy Phaser Viewport + Interactive Overlays */}
-      <div className="relative overflow-hidden rounded-2xl border border-slate-700/80 bg-[#162b4d] shadow-2xl">
+      <div
+        className={`relative overflow-hidden rounded-2xl border border-slate-700/80 bg-[#162b4d] shadow-2xl ${
+          isFullscreen ? "min-h-0 flex-1" : ""
+        }`}
+      >
         <div
           ref={containerRef}
-          className="flex h-[clamp(280px,calc(100dvh-390px),460px)] w-full items-center justify-center [&_canvas]:!h-full [&_canvas]:!w-full [&_canvas]:object-contain"
+          className={`flex w-full items-center justify-center [&_canvas]:!h-full [&_canvas]:!w-full [&_canvas]:object-fill ${
+            isFullscreen ? "h-full" : "h-[clamp(360px,calc(100dvh-260px),680px)]"
+          }`}
           aria-label={`${worldTitle} 2D Mario Flappy educational run`}
         />
 

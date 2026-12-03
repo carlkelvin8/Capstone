@@ -27,7 +27,7 @@ export default async function StudentMiniGamePlayRoute({ params }: Props) {
         description={gameSession.templateLabel}
         primaryAction={
           <Button asChild variant="outline">
-            <Link href={MINI_GAMES_ROUTES.studentIndex}>Back to Challenges</Link>
+            <Link href={gameSession.lessonId ? `/student/lessons/${gameSession.lessonId}` : MINI_GAMES_ROUTES.studentIndex}>{gameSession.lessonId ? "Back to Lesson" : "Back to Challenges"}</Link>
           </Button>
         }
       />

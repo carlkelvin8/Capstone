@@ -21,7 +21,7 @@ export default async function TeacherPreviewUnitRoute({ params }: Props) {
     <div className="space-y-6">
       <StudentPreviewBanner
         backHref={LEARNING_CONTENT_ROUTES.unitDetail(unit.id)}
-        contentType="Learning Unit"
+        contentType="Subject Module"
         status={unit.status}
         version={unit.version}
       />
