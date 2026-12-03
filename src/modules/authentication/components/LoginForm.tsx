@@ -162,7 +162,7 @@ export function LoginForm({ reasonNotice, demoAccounts = [] }: LoginFormProps) {
 
       {demoAccounts.length > 0 ? (
         <>
-          <div className="auth-divider">Local demo accounts</div>
+          <div className="auth-divider">Test accounts</div>
           <div className="auth-demo">
             {demoAccounts.map((account) => (
               <button

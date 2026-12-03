@@ -18,9 +18,13 @@ const LOCAL_DEMO_ACCOUNTS: DemoAccount[] = [
 
 export function LoginPage({ reason }: LoginPageProps) {
   const reasonNotice = reason ? REASON_MESSAGES[reason] ?? null : null;
-  // Quick-fill is offered only for the seeded local SQLite development database.
+  // Keep quick-fill opt-in for hosted testing environments; the buttons expose
+  // shared demo credentials to anyone who can load the login page.
+  const showTestAccounts =
+    process.env.DATABASE_PROVIDER === "sqlite" ||
+    process.env.NEXT_PUBLIC_ENABLE_TEST_ACCOUNTS === "true";
   const demoAccounts =
-    process.env.DATABASE_PROVIDER === "sqlite" ? LOCAL_DEMO_ACCOUNTS : [];
+    showTestAccounts ? LOCAL_DEMO_ACCOUNTS : [];
 
   return (
     <AuthShell
