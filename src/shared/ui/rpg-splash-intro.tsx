@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Compass } from "lucide-react";
 import "./rpg-splash-intro.css";
 
 export function RpgSplashIntro() {
@@ -20,15 +21,15 @@ export function RpgSplashIntro() {
 
     const openTimer = window.setTimeout(() => {
       setPhase("opening");
-    }, 960);
+    }, 1050);
 
     const doneTimer = window.setTimeout(() => {
       setPhase("done");
-    }, 1660);
+    }, 1780);
 
     const skipNow = () => {
       setPhase("opening");
-      window.setTimeout(() => setPhase("done"), 420);
+      window.setTimeout(() => setPhase("done"), 450);
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -56,19 +57,37 @@ export function RpgSplashIntro() {
       onClick={() => {
         if (phase === "forging") {
           setPhase("opening");
-          window.setTimeout(() => setPhase("done"), 420);
+          window.setTimeout(() => setPhase("done"), 450);
         }
       }}
     >
-      <div className="rpg-splash-gate rpg-splash-gate-top" />
-      <div className="rpg-splash-gate rpg-splash-gate-bottom" />
+      <div className="rpg-splash-gate rpg-splash-gate-top">
+        <div className="rpg-splash-nebula rpg-splash-nebula-top" />
+      </div>
+      <div className="rpg-splash-gate rpg-splash-gate-bottom">
+        <div className="rpg-splash-nebula rpg-splash-nebula-bottom" />
+      </div>
+
+      <div className="rpg-splash-particles">
+        <span className="rpg-splash-spark s1" />
+        <span className="rpg-splash-spark s2" />
+        <span className="rpg-splash-spark s3" />
+        <span className="rpg-splash-spark s4" />
+        <span className="rpg-splash-spark s5" />
+        <span className="rpg-splash-spark s6" />
+      </div>
+
       <div className="rpg-splash-seam" />
+      <div className="rpg-splash-flash" />
 
       <div className="rpg-splash-center">
         <div className="rpg-splash-crest">
+          <span className="rpg-splash-halo" />
           <span className="rpg-splash-ring-outer" />
           <span className="rpg-splash-ring-inner" />
-          <span className="rpg-splash-star">⚔</span>
+          <span className="rpg-splash-emblem">
+            <Compass className="h-9 w-9" strokeWidth={1.6} />
+          </span>
         </div>
         <p className="rpg-splash-kicker">Interactive 2D Quest Worlds</p>
         <p className="rpg-splash-title">QuestLearn</p>
@@ -77,13 +96,13 @@ export function RpgSplashIntro() {
         </div>
         <div className="rpg-splash-realms">
           <span>
-            <b style={{ background: "#a5d9e8" }} /> Math
+            <b style={{ background: "#7dd3fc" }} /> Math
           </span>
           <span>
-            <b style={{ background: "#bfdda1" }} /> Science
+            <b style={{ background: "#86efac" }} /> Science
           </span>
           <span>
-            <b style={{ background: "#ddc2f5" }} /> English
+            <b style={{ background: "#d8b4fe" }} /> English
           </span>
         </div>
       </div>

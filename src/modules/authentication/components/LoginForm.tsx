@@ -3,7 +3,15 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Compass, Sparkles } from "lucide-react";
 import { loginAction } from "../service";
+
+function getPortalLabel(redirectTo: string) {
+  if (redirectTo.startsWith("/admin")) return "Administrator Portal";
+  if (redirectTo.startsWith("/teacher")) return "Teacher Workspace";
+  if (redirectTo.startsWith("/student")) return "Student Adventure";
+  return "QuestLearn";
+}
 
 export interface DemoAccount {
   label: string;
@@ -24,6 +32,7 @@ export function LoginForm({ reasonNotice, demoAccounts = [] }: LoginFormProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [enteringPortal, setEnteringPortal] = useState<string | null>(null);
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -36,6 +45,19 @@ export function LoginForm({ reasonNotice, demoAccounts = [] }: LoginFormProps) {
         setErrorMessage(result.error?.message ?? "Invalid email or password.");
         return;
       }
+
+      const portalName = getPortalLabel(result.data.redirectTo);
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        ((typeof window.matchMedia === "function" &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches) ||
+          /jsdom/i.test(navigator.userAgent));
+
+      if (!reducedMotion) {
+        setEnteringPortal(portalName);
+        await new Promise((resolve) => window.setTimeout(resolve, 680));
+      }
+
       router.push(result.data.redirectTo);
       router.refresh();
     });
@@ -43,6 +65,31 @@ export function LoginForm({ reasonNotice, demoAccounts = [] }: LoginFormProps) {
 
   return (
     <>
+      {enteringPortal ? (
+        <div
+          className="auth-portal-overlay"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="auth-portal-card">
+            <div className="auth-portal-crest" aria-hidden="true">
+              <span className="auth-portal-ring" />
+              <span className="auth-portal-ring-inner" />
+              <span className="auth-portal-icon">
+                <Compass className="h-7 w-7" strokeWidth={1.7} />
+              </span>
+            </div>
+            <p className="auth-portal-kicker">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              Session verified
+            </p>
+            <h2 className="auth-portal-title">Entering {enteringPortal}</h2>
+            <div className="auth-portal-bar" aria-hidden="true">
+              <i />
+            </div>
+          </div>
+        </div>
+      ) : null}
       <form onSubmit={handleSubmit} className="auth-form">
         {reasonNotice ? (
           <div role="status" className="auth-notice">

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   BookOpenCheck,
   ChevronDown,
@@ -10,6 +10,7 @@ import {
   GraduationCap,
   Layers,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Settings,
   ShieldCheck,
@@ -19,6 +20,13 @@ import {
 } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
 import { Button } from "./button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "./dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -84,6 +92,26 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pathname = usePathname();
+  const isWorldPlayer = userRole === "student" && /^\/student\/play\/[^/]+\/?$/.test(pathname);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  async function handleConfirmSignOut() {
+    if (!onSignOutAction || isSigningOut) return;
+    setIsSigningOut(true);
+
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      ((typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) ||
+        /jsdom/i.test(navigator.userAgent));
+
+    if (!reducedMotion) {
+      await new Promise((resolve) => window.setTimeout(resolve, 480));
+    }
+
+    await onSignOutAction();
+  }
 
   function isNavActive(href: string) {
     return (
@@ -126,20 +154,101 @@ export function AppShell({
         {onSignOutAction ? (
           <>
             <DropdownMenuSeparator />
-            <form action={onSignOutAction} className="w-full">
-              <button
-                type="submit"
-                className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-destructive hover:bg-accent"
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                <span>Sign out</span>
-              </button>
-            </form>
+            <DropdownMenuItem
+              onSelect={(event) => {
+                event.preventDefault();
+                setSignOutConfirmOpen(true);
+              }}
+              className="flex cursor-pointer items-center gap-2 text-destructive focus:text-destructive"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <span>Sign out</span>
+            </DropdownMenuItem>
           </>
         ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
+
+  const signOutConfirmDialog = onSignOutAction ? (
+    <>
+      <Dialog
+        open={signOutConfirmOpen}
+        onOpenChange={(open) => {
+          if (!isSigningOut) setSignOutConfirmOpen(open);
+        }}
+      >
+        <DialogContent className="max-w-md border-border/80 bg-background p-6">
+          <DialogHeader>
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-destructive/10 text-destructive ring-1 ring-destructive/20">
+              <LogOut className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <DialogTitle>Sign out of QuestLearn?</DialogTitle>
+            <DialogDescription className="pt-1 leading-relaxed">
+              You are currently signed in as{" "}
+              <span className="font-medium text-foreground">
+                {userDisplayName}
+              </span>{" "}
+              ({userRole}). Signing out will end your active session and return
+              you to the login page.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSigningOut}
+              onClick={() => setSignOutConfirmOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isSigningOut}
+              onClick={handleConfirmSignOut}
+              className="gap-2"
+            >
+              {isSigningOut ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>Signing out...</span>
+                </>
+              ) : (
+                <>
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  <span>Sign out</span>
+                </>
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {isSigningOut ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed inset-0 z-[9400] grid place-items-center bg-slate-950/88 backdrop-blur-md transition-opacity duration-300"
+        >
+          <div className="flex flex-col items-center text-center">
+            <div className="relative mb-4 grid h-16 w-16 place-items-center">
+              <span className="absolute inset-0 animate-spin rounded-full border-2 border-dashed border-sky-400/50" />
+              <span className="grid h-11 w-11 place-items-center rounded-xl border border-slate-700 bg-slate-900 text-sky-300 shadow-lg">
+                <LogOut className="h-5 w-5" aria-hidden="true" />
+              </span>
+            </div>
+            <p className="text-base font-semibold text-white">
+              Signing out safely
+            </p>
+            <p className="mt-1 text-xs text-slate-300">
+              Closing your {portalLabel.toLowerCase()} session...
+            </p>
+          </div>
+        </div>
+      ) : null}
+    </>
+  ) : null;
 
   if (layout === "sidebar") {
     return (
@@ -229,13 +338,14 @@ export function AppShell({
             {children}
           </main>
         </div>
+        {signOutConfirmDialog}
       </div>
     );
   }
 
   return (
-    <div className={`${userRole === "student" ? "rpg-app" : ""} flex min-h-screen flex-col bg-background text-foreground`}>
-      <header className="border-b bg-background">
+    <div className={`${userRole === "student" ? "rpg-app" : ""} ${isWorldPlayer ? "rpg-app--playing" : ""} flex min-h-screen flex-col bg-background text-foreground`}>
+      <header hidden={isWorldPlayer} className="border-b bg-background">
         <div className="flex h-14 w-full items-center justify-between px-4 sm:px-7">
           <div className="flex items-center gap-6">
             <Link
@@ -297,6 +407,7 @@ export function AppShell({
       </header>
 
       <main key={pathname} className="rpg-route-content w-full flex-1 px-4 py-5 sm:px-7">{children}</main>
+      {signOutConfirmDialog}
     </div>
   );
 }
