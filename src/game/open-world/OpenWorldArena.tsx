@@ -274,7 +274,7 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
 
       {/* Main Open-World Viewport */}
       <div
-        className={`relative overflow-hidden rounded-2xl border border-slate-700/80 bg-[#142c24] shadow-2xl ${
+        className={`relative overflow-hidden rounded-2xl border border-amber-400/35 bg-[#0f231d] shadow-[0_0_45px_rgba(15,23,42,0.85)] ${
           isFullscreen ? "min-h-0 flex-1" : ""
         }`}
       >
@@ -285,6 +285,19 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
           }`}
           aria-label="MMORPG Single-Map Open World Quest"
         />
+
+        {/* Top-Left Live Biome Zone Banner */}
+        <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-xl border border-white/15 bg-slate-950/80 px-3.5 py-2 shadow-lg backdrop-blur-md">
+          <p
+            className="font-mono text-[10px] font-bold uppercase tracking-widest"
+            style={{ color: state.currentZone.color }}
+          >
+            {state.currentZone.subtitle}
+          </p>
+          <p className="text-sm font-extrabold tracking-tight text-white">
+            {state.currentZone.name}
+          </p>
+        </div>
 
         {!canvasReady ? (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/70 text-xs text-slate-300">

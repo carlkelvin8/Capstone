@@ -16,7 +16,40 @@ import type {
   OpenWorldSnapshot,
   ResourceNodeData,
   ShrineNodeData,
+  WorldFxEvent,
 } from "./types";
+
+function resolveCurrentZone(x: number, y: number): {
+  name: string;
+  subtitle: string;
+  color: string;
+} {
+  const dx = x - SPAWN_X;
+  const dy = y - SPAWN_Y;
+  if (Math.hypot(dx, dy) < 210) {
+    return {
+      name: "Sanctuary Camp",
+      subtitle: "Central Hub · Choose N / E / S / W",
+      color: "#f5d88c",
+    };
+  }
+  if (Math.abs(dy) >= Math.abs(dx)) {
+    const dir = dy < 0 ? "north" : "south";
+    const meta = DIRECTION_META[dir];
+    return {
+      name: meta.title,
+      subtitle: `${dir.toUpperCase()} · ${meta.subjectLabel}`,
+      color: meta.color,
+    };
+  }
+  const dir = dx > 0 ? "east" : "west";
+  const meta = DIRECTION_META[dir];
+  return {
+    name: meta.title,
+    subtitle: `${dir.toUpperCase()} · ${meta.subjectLabel}`,
+    color: meta.color,
+  };
+}
 
 export class OpenWorldEngine {
   private heroX = SPAWN_X;
@@ -36,6 +69,8 @@ export class OpenWorldEngine {
   private encounter: ActiveEncounter | null = null;
   private lastMessage =
     "Explore N/E/S/W! Pull trees, break rocks, clear [?] shrines, and follow the compass to each monster.";
+  private fxEvent: WorldFxEvent | null = null;
+  private fxSeq = 0;
   private seedCounter = 101;
   private readonly listeners = new Set<() => void>();
   private snapshot: OpenWorldSnapshot;
@@ -72,6 +107,17 @@ export class OpenWorldEngine {
     }
   }
 
+  private pushFx(
+    kind: WorldFxEvent["kind"],
+    x: number,
+    y: number,
+    text: string,
+    color: string
+  ): void {
+    this.fxSeq += 1;
+    this.fxEvent = { seq: this.fxSeq, kind, x, y, text, color };
+  }
+
   private buildSnapshot(): OpenWorldSnapshot {
     const compass = computeCompassReadings(this.heroX, this.heroY, this.monsters);
     const nearestMonster = compass.find((c) => !c.defeated) ?? null;
@@ -81,6 +127,7 @@ export class OpenWorldEngine {
     return {
       heroX: this.heroX,
       heroY: this.heroY,
+      currentZone: resolveCurrentZone(this.heroX, this.heroY),
       hearts: this.hearts,
       maxHearts: this.maxHearts,
       wood: this.wood,
@@ -96,6 +143,7 @@ export class OpenWorldEngine {
       nearestMonster,
       encounter: this.encounter,
       lastMessage: this.lastMessage,
+      fxEvent: this.fxEvent,
       victory: monstersDefeated >= this.monsters.length,
     };
   }
@@ -130,10 +178,12 @@ export class OpenWorldEngine {
       this.treesPulled += 1;
       this.wood += 2;
       questSfx.jump();
+      this.pushFx("tree", node.x, node.y, "+2 WOOD", "#86efac");
     } else {
       this.rocksCleared += 1;
       this.stone += 2;
       questSfx.blockPop(node.hasQuestion);
+      this.pushFx("rock", node.x, node.y, "+2 STONE", "#7dd3fc");
     }
 
     if (node.hasQuestion) {
@@ -236,6 +286,7 @@ export class OpenWorldEngine {
         shrine.cleared = true;
         this.hearts = Math.min(this.maxHearts, this.hearts + 1);
         questSfx.questChime();
+        this.pushFx("shrine", shrine.x, shrine.y, "SHRINE AWAKENED!", "#fde047");
         this.lastMessage = `${shrine.label} cleared! +1 Heart & ${shrine.direction.toUpperCase()} monster weakened.`;
       } else {
         questSfx.wrongCounter();
@@ -266,10 +317,13 @@ export class OpenWorldEngine {
         monster.defeated = true;
         this.encounter = null;
         questSfx.bossDefeat();
+        this.pushFx("defeat", monster.x, monster.y, `★ ${monster.boss.name} DEFEATED!`, "#fde047");
         this.lastMessage = `★ ${monster.boss.name} defeated in the ${monster.direction.toUpperCase()}!`;
         this.emit();
         return { correct: true, monsterDefeated: true, continueMonster: false };
       }
+
+      this.pushFx("hit", monster.x, monster.y, `-${damage} HP`, "#fb923c");
 
       // Queue next combat question
       const meta = DIRECTION_META[monster.direction];
@@ -286,6 +340,7 @@ export class OpenWorldEngine {
     // Wrong answer vs monster
     this.hearts = Math.max(0, this.hearts - 1);
     questSfx.heroHurt();
+    this.pushFx("hurt", this.heroX, this.heroY, "-1 HEART", "#f87171");
 
     if (this.hearts <= 0) {
       this.hearts = this.maxHearts;

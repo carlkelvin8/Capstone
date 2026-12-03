@@ -60,9 +60,23 @@ export interface ActiveEncounter {
   monsterId?: string;
 }
 
+export interface WorldFxEvent {
+  seq: number;
+  kind: "tree" | "rock" | "shrine" | "hit" | "defeat" | "hurt";
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+}
+
 export interface OpenWorldSnapshot {
   heroX: number;
   heroY: number;
+  currentZone: {
+    name: string;
+    subtitle: string;
+    color: string;
+  };
   hearts: number;
   maxHearts: number;
   wood: number;
@@ -78,5 +92,6 @@ export interface OpenWorldSnapshot {
   nearestMonster: CompassReading | null;
   encounter: ActiveEncounter | null;
   lastMessage: string;
+  fxEvent: WorldFxEvent | null;
   victory: boolean;
 }
