@@ -25,7 +25,7 @@ import { SfxToggleButton } from "@/game/audio/SfxToggleButton";
 import { Button } from "@/shared/ui/button";
 import { OpenWorldEngine } from "./engine";
 import type { OpenWorldScene } from "./OpenWorldScene";
-import { WORLD_HEIGHT, WORLD_WIDTH } from "./world-data";
+import { QUARRY_BRIDGE, WORLD_HEIGHT, WORLD_WIDTH } from "./world-data";
 
 interface OpenWorldArenaProps {
   character: PlayableCharacterDefinition;
@@ -352,7 +352,15 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
             );
           })}
 
-          {!state.activeChapter.bossDefeated ? (
+          {state.activeChapter.direction === "east" && !state.activeChapter.bossDefeated ? (
+            <p className="rounded-lg bg-sky-950 px-3 py-2 text-sm text-sky-100">
+              {state.activeChapter.goblinsDefeated < QUARRY_BRIDGE.stones
+                ? `Quarry bridge: ${state.activeChapter.goblinsDefeated}/${QUARRY_BRIDGE.stones} stones restored.`
+                : "Bridge open. Cross the ravine to reach the Knowledge Golem."}
+            </p>
+          ) : null}
+
+          {state.activeChapter.direction !== "east" && !state.activeChapter.bossDefeated ? (
             <Button
               type="button"
               size="sm"

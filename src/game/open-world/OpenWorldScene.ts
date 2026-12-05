@@ -3,6 +3,7 @@ import type { PlayableCharacterDefinition } from "@/modules/characters/registry"
 import type { OpenWorldEngine } from "./engine";
 import {
   DIRECTION_META,
+  QUARRY_BRIDGE,
   SPAWN_X,
   SPAWN_Y,
   WORLD_HEIGHT,
@@ -19,7 +20,6 @@ const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 540;
 const HERO_SPEED = 260;
 const INTERACT_RADIUS = 88;
-const QUARRY_BRIDGE = { startX: 2114, endX: 2195, halfWidth: 42, stones: 9 };
 
 type InteractTarget =
   | { kind: "tree" | "rock"; id: string; label: string; dist: number; x: number; y: number }
@@ -65,6 +65,7 @@ export class OpenWorldScene extends Phaser.Scene {
   private monsterVisuals = new Map<string, MonsterVisual>();
 
   private quarryApproach!: Phaser.GameObjects.Arc;
+  private quarryBridgeSign!: Phaser.GameObjects.Text;
   private quarryBeacon!: Phaser.GameObjects.Arc;
   private reducedMotion = false;
   private modalOpen = false;
@@ -619,6 +620,14 @@ export class OpenWorldScene extends Phaser.Scene {
     this.add.rectangle((startX + endX) / 2, WORLD_HEIGHT / 2, endX - startX, WORLD_HEIGHT, 0x080f1c)
       .setStrokeStyle(2, 0x475569).setDepth(4);
 
+    this.quarryBridgeSign = this.add.text(startX - 12, SPAWN_Y - halfWidth - 12, "", {
+      fontFamily: "monospace",
+      fontSize: "14px",
+      color: "#e0f2fe",
+      backgroundColor: "#0c2340",
+      padding: { x: 8, y: 5 },
+    }).setOrigin(1, 1).setDepth(6);
+
     this.quarryApproach = this.add.circle(0, 0, 29, 0x38bdf8, 0.15)
       .setStrokeStyle(2, 0x7dd3fc).setDepth(6).setVisible(false);
     this.quarryBeacon = this.add.circle(SPAWN_X + 1010, SPAWN_Y, 53, 0x38bdf8, 0.24)
@@ -865,6 +874,11 @@ export class OpenWorldScene extends Phaser.Scene {
 
   private syncQuarryProgress(snap: ReturnType<OpenWorldEngine["getState"]>): void {
     const quarryProgress = snap.chapters.find((chapter) => chapter.direction === "east")?.goblinsDefeated ?? 0;
+    const bridgeLabel = quarryProgress >= QUARRY_BRIDGE.stones
+      ? "Cross here →"
+      : `Bridge ${quarryProgress}/${QUARRY_BRIDGE.stones}`;
+    if (this.quarryBridgeSign.text !== bridgeLabel) this.quarryBridgeSign.setText(bridgeLabel);
+
     this.quarryStones.forEach((stone, index) => {
       const restored = index < quarryProgress;
       if (restored && !stone.visible && !this.reducedMotion) {

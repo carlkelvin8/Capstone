@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { OpenWorldEngine } from "../engine";
+import { QUARRY_BRIDGE, SPAWN_Y } from "../world-data";
 
 describe("OpenWorldEngine", () => {
   it("tracks pulling trees and breaking rocks, including bonus discovery questions", () => {
@@ -32,6 +33,15 @@ describe("OpenWorldEngine", () => {
     expect(engine.getState().nearestMonster).not.toBeNull();
 
     for (const monster of engine.getMonsters()) {
+      if (monster.direction === "east") {
+        expect(engine.challengeBossNow("east")).toBe(false);
+        for (const goblin of engine.getGoblins().filter((node) => node.direction === "east")) {
+          expect(engine.openGoblin(goblin.id)).toBe(true);
+          engine.answerEncounter(engine.getState().encounter!.question.correctIndex);
+        }
+        expect(engine.challengeBossNow("east")).toBe(false);
+        engine.updateHeroPosition(QUARRY_BRIDGE.endX, SPAWN_Y, null);
+      }
       expect(engine.openMonster(monster.id)).toBe(true);
       while (engine.getState().encounter) {
         const enc = engine.getState().encounter!;
