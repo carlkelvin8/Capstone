@@ -19,6 +19,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type PointerEvent,
 } from "react";
 import type { PlayableCharacterDefinition } from "@/modules/characters/registry";
 import { SfxToggleButton } from "@/game/audio/SfxToggleButton";
@@ -190,8 +191,39 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [engine, feedback, state.encounter, submitAnswer]);
 
-  const setMove = (dx: number, dy: number) => {
+  const movementPointer = useRef<number | null>(null);
+  const joystickKnob = useRef<HTMLSpanElement | null>(null);
+  const updateJoystick = (event: PointerEvent<HTMLDivElement>) => {
+    if (movementPointer.current !== event.pointerId) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const radius = bounds.width * 0.31;
+    const x = event.clientX - bounds.left - bounds.width / 2;
+    const y = event.clientY - bounds.top - bounds.height / 2;
+    const distance = Math.hypot(x, y);
+    const ratio = Math.min(distance / radius, 1);
+    const strength = Math.max(0, (ratio - 0.15) / 0.85);
+    sceneRef.current?.setVirtualMove(
+      distance ? x / distance * strength : 0,
+      distance ? y / distance * strength : 0
+    );
+    if (joystickKnob.current && distance) {
+      joystickKnob.current.style.transform = `translate(${x / distance * ratio * radius}px, ${y / distance * ratio * radius}px)`;
+    } else if (joystickKnob.current) {
+      joystickKnob.current.style.transform = "";
+    }
+  };
+  const startMove = (event: PointerEvent<HTMLButtonElement>, dx: number, dy: number) => {
+    if (event.button !== 0 || movementPointer.current !== null) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    movementPointer.current = event.pointerId;
     sceneRef.current?.setVirtualMove(dx, dy);
+  };
+
+  const stopMove = (event: PointerEvent<HTMLElement>) => {
+    if (movementPointer.current !== event.pointerId) return;
+    movementPointer.current = null;
+    if (joystickKnob.current) joystickKnob.current.style.transform = "";
+    sceneRef.current?.setVirtualMove(0, 0);
   };
 
   return (
@@ -410,7 +442,7 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
         <div
           ref={containerRef}
           className={`flex w-full items-center justify-center [&_canvas]:!h-full [&_canvas]:!w-full [&_canvas]:object-fill ${
-            isFullscreen ? "h-full" : "h-[clamp(380px,calc(100dvh-290px),680px)]"
+            isFullscreen ? "h-full" : "h-[clamp(300px,68dvh,560px)] lg:h-[clamp(380px,calc(100dvh-290px),680px)]"
           }`}
           aria-label="MMORPG Single-Map Open World Quest"
         />
@@ -448,7 +480,7 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
 
         {/* Top-Right Mini-Map */}
         <div
-          className="pointer-events-none absolute right-3 top-3 z-10 h-28 w-36 overflow-hidden rounded-xl border border-amber-300/35 bg-slate-950/85 p-1 shadow-lg backdrop-blur-sm"
+          className="pointer-events-none absolute right-3 top-3 z-10 h-20 w-24 overflow-hidden sm:h-28 sm:w-36 rounded-xl border border-amber-300/35 bg-slate-950/85 p-1 shadow-lg backdrop-blur-sm"
           aria-label="World mini-map"
         >
           <div className="relative h-full w-full rounded-lg bg-[#153127]">
@@ -503,17 +535,35 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
         </div>
 
         {/* Touch / Mouse Controls Overlay */}
-        <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-10 flex items-end justify-between gap-3">
+        <div className="pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 right-3 z-10 flex items-end justify-between gap-3">
+          <div
+            role="group"
+            aria-label="Touch movement joystick"
+            className="pointer-events-auto relative hidden size-28 shrink-0 touch-none select-none items-center justify-center rounded-full border-2 border-slate-300/50 bg-slate-950/80 [@media(any-pointer:coarse)]:flex md:size-32"
+            onPointerDown={(event) => {
+              if (event.button !== 0 || movementPointer.current !== null) return;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              movementPointer.current = event.pointerId;
+              updateJoystick(event);
+            }}
+            onPointerMove={updateJoystick}
+            onPointerUp={stopMove}
+            onPointerCancel={stopMove}
+            onLostPointerCapture={stopMove}
+          >
+            <span ref={joystickKnob} aria-hidden="true" className="pointer-events-none size-12 rounded-full border-2 border-white/75 bg-slate-500 shadow-lg md:size-14" />
+          </div>
+
           {/* Compact D-pad */}
-          <div className="pointer-events-auto grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-slate-950/70 p-1.5 backdrop-blur-sm">
+          <div className="pointer-events-auto grid grid-cols-3 [@media(any-pointer:coarse)]:hidden gap-1 rounded-xl border border-white/10 bg-slate-950/70 p-1.5 backdrop-blur-sm">
             <span />
             <button
               type="button"
               aria-label="Move North"
-              onPointerDown={() => setMove(0, -1)}
-              onPointerUp={() => setMove(0, 0)}
-              onPointerLeave={() => setMove(0, 0)}
-              onPointerCancel={() => setMove(0, 0)}
+              onPointerDown={(event) => startMove(event, 0, -1)}
+              onPointerUp={stopMove}
+              onPointerCancel={stopMove}
+              onLostPointerCapture={stopMove}
               className="h-11 w-11 touch-none rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
             >
               ↑
@@ -522,10 +572,10 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
             <button
               type="button"
               aria-label="Move West"
-              onPointerDown={() => setMove(-1, 0)}
-              onPointerUp={() => setMove(0, 0)}
-              onPointerLeave={() => setMove(0, 0)}
-              onPointerCancel={() => setMove(0, 0)}
+              onPointerDown={(event) => startMove(event, -1, 0)}
+              onPointerUp={stopMove}
+              onPointerCancel={stopMove}
+              onLostPointerCapture={stopMove}
               className="h-11 w-11 touch-none rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
             >
               ←
@@ -533,10 +583,10 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
             <button
               type="button"
               aria-label="Move South"
-              onPointerDown={() => setMove(0, 1)}
-              onPointerUp={() => setMove(0, 0)}
-              onPointerLeave={() => setMove(0, 0)}
-              onPointerCancel={() => setMove(0, 0)}
+              onPointerDown={(event) => startMove(event, 0, 1)}
+              onPointerUp={stopMove}
+              onPointerCancel={stopMove}
+              onLostPointerCapture={stopMove}
               className="h-11 w-11 touch-none rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
             >
               ↓
@@ -544,27 +594,35 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
             <button
               type="button"
               aria-label="Move East"
-              onPointerDown={() => setMove(1, 0)}
-              onPointerUp={() => setMove(0, 0)}
-              onPointerLeave={() => setMove(0, 0)}
-              onPointerCancel={() => setMove(0, 0)}
+              onPointerDown={(event) => startMove(event, 1, 0)}
+              onPointerUp={stopMove}
+              onPointerCancel={stopMove}
+              onLostPointerCapture={stopMove}
               className="h-11 w-11 touch-none rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
             >
               →
             </button>
           </div>
 
-          {/* Interact Button */}
+          <div className="flex min-w-0 flex-col items-end gap-2">
+          <Button
+            type="button"
+            onClick={() => sceneRef.current?.triggerJump()}
+            className="pointer-events-auto min-h-12 touch-manipulation rounded-full border border-sky-200/60 bg-sky-700 px-5 font-bold text-white hover:bg-sky-600"
+          >
+            Jump
+          </Button>
           {state.nearestPrompt && !state.encounter ? (
             <Button
               type="button"
               onClick={() => sceneRef.current?.triggerInteract()}
-              className="pointer-events-auto bg-amber-400 font-bold text-slate-950 shadow-xl hover:bg-amber-300"
+              className="pointer-events-auto h-auto min-h-11 max-w-full whitespace-normal bg-amber-400 font-bold text-slate-950 shadow-xl hover:bg-amber-300"
             >
               <Trees className="h-4 w-4" aria-hidden="true" />
               <span>[E] {state.nearestPrompt}</span>
             </Button>
           ) : null}
+          </div>
         </div>
 
         <QuizDialog.Root
@@ -725,7 +783,7 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
         <span>{state.lastMessage}</span>
 
         <span className="font-mono text-[11px] text-slate-400">
-          Move: WASD / Arrows · Interact: [E] / [Space]
+          Move: WASD / Arrows · Interact: [E] · Jump: [Space]
         </span>
       </div>
     </div>
