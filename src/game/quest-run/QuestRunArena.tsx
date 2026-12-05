@@ -149,14 +149,41 @@ export function QuestRunArena({
     };
   }, [engine, character, boss, reducedMotion]);
 
+  const [answerReview, setAnswerReview] = useState<ReturnType<typeof engine.answer>>(null);
+  const reviewRef = useRef<HTMLDialogElement | null>(null);
+  const reviewScene = useRef<QuestRunScene | null>(null);
+
+  const submitRunAnswer = useCallback((index: number) => {
+    const event = engine.answer(index);
+    if (!event) return;
+    const scene = sceneRef.current;
+    if (scene && engine.getState().status === "running") {
+      scene.scene.pause();
+      reviewScene.current = scene;
+    }
+    setAnswerReview(event);
+  }, [engine]);
+
+  useEffect(() => {
+    if (answerReview && !reviewRef.current?.open) reviewRef.current?.showModal();
+  }, [answerReview]);
+
+  const finishReview = () => {
+    reviewRef.current?.close();
+    if (reviewScene.current === sceneRef.current) reviewScene.current?.scene.resume();
+    reviewScene.current = null;
+    setAnswerReview(null);
+  };
+
   // Support 1-4 number keys for instant pop-up answering + Enter/R on end screen
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      if (answerReview || e.repeat || e.defaultPrevented) return;
       if (state.status === "question" && state.pendingQuestion) {
         const idx = Number.parseInt(e.key, 10) - 1;
         if (idx >= 0 && idx < state.pendingQuestion.options.length) {
           e.preventDefault();
-          engine.answer(idx);
+          submitRunAnswer(idx);
         }
       } else if (
         (state.status === "won" || state.status === "lost") &&
@@ -169,7 +196,7 @@ export function QuestRunArena({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [engine, state.status, state.pendingQuestion]);
+  }, [engine, state.status, state.pendingQuestion, answerReview, submitRunAnswer]);
 
   const bossPct = Math.max(
     0,
@@ -188,6 +215,23 @@ export function QuestRunArena({
       }
       data-testid="quest-run-arena"
     >
+      <dialog
+        ref={reviewRef}
+        aria-labelledby="run-answer-review-title"
+        onCancel={(event) => event.preventDefault()}
+        className="m-auto max-h-[90dvh] w-[calc(100%-1rem)] max-w-md overflow-y-auto rounded-xl border border-slate-600 bg-slate-950 p-5 text-slate-100 backdrop:bg-black/75"
+      >
+        {answerReview ? (
+          <div className="space-y-4">
+            <h2 id="run-answer-review-title" className="text-lg font-bold">{answerReview.message}</h2>
+            {answerReview.explanation ? <p>{answerReview.explanation}</p> : null}
+            <Button autoFocus className="min-h-11" onKeyDown={(event) => event.stopPropagation()} onClick={finishReview}>
+              {state.status === "running" ? "Continue from this gate" : "See run result"}
+            </Button>
+          </div>
+        ) : null}
+      </dialog>
+
       {/* Arcade Top Status & Reset HUD */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700/80 bg-slate-900/95 px-4 py-3 text-slate-100 shadow-lg">
         {/* Hero Hearts + Streak + Special Charge */}
@@ -447,7 +491,7 @@ export function QuestRunArena({
                   <button
                     key={`${pending.id}-${idx}`}
                     type="button"
-                    onClick={() => engine.answer(idx)}
+                    onClick={() => submitRunAnswer(idx)}
                     className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-3 text-left text-sm font-bold text-white transition-all hover:-translate-y-0.5 ${
                       pending.difficulty === "hard"
                         ? "border-amber-400/35 bg-slate-800/90 hover:border-amber-300 hover:bg-amber-500/20"

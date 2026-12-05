@@ -85,6 +85,7 @@ export function SortingGame({
                       type="button"
                       variant="outline"
                       size="icon"
+                      className="size-11 shrink-0"
                       disabled={idx === 0 || Boolean(result) || isSubmitting}
                       aria-label={`Move ${item.label} up`}
                       onClick={() => moveItem(idx, -1)}
@@ -95,6 +96,7 @@ export function SortingGame({
                       type="button"
                       variant="outline"
                       size="icon"
+                      className="size-11 shrink-0"
                       disabled={
                         idx === orderedItems.length - 1 ||
                         Boolean(result) ||
@@ -169,6 +171,7 @@ export function SortingGame({
         </div>
       )}
 
+      <p role="status">{result ? `${result.correctItems} of ${result.totalItems} items in the right place.` : ""}</p>
       <div className="flex justify-end">
         {result ? (
           !result.passed ? (

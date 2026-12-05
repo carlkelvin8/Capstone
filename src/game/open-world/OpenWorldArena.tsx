@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import * as QuizDialog from "@radix-ui/react-dialog";
 import {
   Compass,
   Flame,
@@ -35,7 +36,8 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<OpenWorldScene | null>(null);
 
-  const [canvasReady, setCanvasReady] = useState(false);
+  const [startup, setStartup] = useState<"loading" | "ready" | "failed">("loading");
+  const [startupAttempt, setStartupAttempt] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const engine = useMemo(() => new OpenWorldEngine(), []);
@@ -70,6 +72,10 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
     let cancelled = false;
     let game: { destroy: (removeCanvas: boolean) => void } | null = null;
 
+    const timeout = window.setTimeout(() => {
+      if (!cancelled) setStartup("failed");
+    }, 15000);
+
     async function mount() {
       const Phaser = await import("phaser");
       const { OpenWorldScene: SceneClass, VIEW_HEIGHT, VIEW_WIDTH } = await import(
@@ -82,13 +88,14 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
         engine,
         character,
         onReady: () => {
-          if (!cancelled) setCanvasReady(true);
+          window.clearTimeout(timeout);
+          if (!cancelled) setStartup("ready");
         },
       });
       sceneRef.current = scene;
 
       game = new Phaser.Game({
-        type: Phaser.AUTO,
+        type: startupAttempt === 0 ? Phaser.AUTO : Phaser.CANVAS,
         parent: containerRef.current,
         width: VIEW_WIDTH,
         height: VIEW_HEIGHT,
@@ -103,35 +110,72 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
       });
     }
 
-    void mount();
+    void mount().catch(() => {
+      window.clearTimeout(timeout);
+      if (!cancelled) setStartup("failed");
+    });
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timeout);
       sceneRef.current = null;
       if (game) {
         game.destroy(true);
         game = null;
       }
     };
-  }, [character, engine]);
+  }, [character, engine, startupAttempt]);
+
+  const [feedback, setFeedback] = useState<{
+    correct: boolean;
+    explanation: string;
+    correctAnswer: string;
+    canContinue: boolean;
+  } | null>(null);
+
+  const focusFirstAnswer = useCallback((button: HTMLButtonElement | null) => {
+    button?.focus();
+  }, []);
+  const focusFeedback = useCallback((button: HTMLButtonElement | null) => {
+    button?.focus();
+  }, []);
+
+  const submitAnswer = useCallback((index: number) => {
+    const encounter = engine.getState().encounter;
+    if (!encounter) return;
+    const result = engine.answerEncounter(index);
+    setFeedback({
+      correct: result.correct,
+      explanation: encounter.question.explanation,
+      correctAnswer: encounter.question.options[encounter.question.correctIndex] ?? "",
+      canContinue: result.continueMonster,
+    });
+  }, [engine]);
+
+  const quizOpen = Boolean(state.encounter || feedback);
+  useEffect(() => {
+    sceneRef.current?.setModalOpen(quizOpen);
+  }, [quizOpen]);
 
   // Keyboard shortcuts for answering encounter questions (1-4) and Reset (R)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+      if (target && (target.closest("input, textarea, select, [contenteditable]"))) {
         return;
       }
+
+      if (feedback) return;
 
       if (state.encounter) {
         if (["1", "2", "3", "4"].includes(e.key)) {
           e.preventDefault();
           const idx = Number(e.key) - 1;
           if (idx < state.encounter.question.options.length) {
-            engine.answerEncounter(idx);
+            submitAnswer(idx);
           }
-        } else if (e.key === "Escape") {
-          engine.closeEncounter();
+
         }
         return;
       }
@@ -144,7 +188,7 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [engine, state.encounter]);
+  }, [engine, feedback, state.encounter, submitAnswer]);
 
   const setMove = (dx: number, dy: number) => {
     sceneRef.current?.setVirtualMove(dx, dy);
@@ -376,9 +420,21 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
           </p>
         </div>
 
-        {!canvasReady ? (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/70 text-xs text-slate-300">
-            Loading open-world realm...
+        {startup !== "ready" ? (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-slate-950/90 p-4 text-center text-sm text-slate-100">
+            {startup === "loading" ? (
+              <p role="status">Loading Animonia…</p>
+            ) : (
+              <>
+                <p role="alert">Animonia could not start. Try again with compatibility graphics.</p>
+                <Button type="button" onClick={() => {
+                  setStartup("loading");
+                  setStartupAttempt((attempt) => attempt + 1);
+                }}>
+                  Retry game
+                </Button>
+              </>
+            )}
           </div>
         ) : null}
 
@@ -449,7 +505,8 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
               onPointerDown={() => setMove(0, -1)}
               onPointerUp={() => setMove(0, 0)}
               onPointerLeave={() => setMove(0, 0)}
-              className="h-8 w-8 rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
+              onPointerCancel={() => setMove(0, 0)}
+              className="h-11 w-11 touch-none rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
             >
               ↑
             </button>
@@ -460,7 +517,8 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
               onPointerDown={() => setMove(-1, 0)}
               onPointerUp={() => setMove(0, 0)}
               onPointerLeave={() => setMove(0, 0)}
-              className="h-8 w-8 rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
+              onPointerCancel={() => setMove(0, 0)}
+              className="h-11 w-11 touch-none rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
             >
               ←
             </button>
@@ -470,7 +528,8 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
               onPointerDown={() => setMove(0, 1)}
               onPointerUp={() => setMove(0, 0)}
               onPointerLeave={() => setMove(0, 0)}
-              className="h-8 w-8 rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
+              onPointerCancel={() => setMove(0, 0)}
+              className="h-11 w-11 touch-none rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
             >
               ↓
             </button>
@@ -480,7 +539,8 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
               onPointerDown={() => setMove(1, 0)}
               onPointerUp={() => setMove(0, 0)}
               onPointerLeave={() => setMove(0, 0)}
-              className="h-8 w-8 rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
+              onPointerCancel={() => setMove(0, 0)}
+              className="h-11 w-11 touch-none rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
             >
               →
             </button>
@@ -499,15 +559,44 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
           ) : null}
         </div>
 
-        {/* Question Encounter Overlay */}
-        {state.encounter ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={state.encounter.title}
-            className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+        <QuizDialog.Root
+          open={quizOpen}
+          onOpenChange={(open) => {
+            if (!open && !feedback) engine.closeEncounter();
+          }}
+        >
+          <QuizDialog.Overlay className="fixed inset-0 z-40 bg-slate-950/80" />
+          <QuizDialog.Content
+            onPointerDownOutside={(event) => event.preventDefault()}
+            onEscapeKeyDown={(event) => {
+              if (feedback) event.preventDefault();
+            }}
+            aria-describedby={undefined}
+            className="fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-1rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-amber-400/80 bg-slate-950 p-4 text-slate-100 shadow-2xl sm:p-6"
           >
-            <div className="w-full max-w-md rounded-2xl border-2 border-amber-400/80 bg-gradient-to-b from-slate-900 to-slate-950 p-5 shadow-2xl sm:p-6">
+            <QuizDialog.Title className="mb-3 text-lg font-bold text-white">
+              {feedback ? (feedback.correct ? "Correct!" : "Review your answer") : state.encounter?.title}
+            </QuizDialog.Title>
+            {feedback ? (
+              <div className="space-y-4 text-base leading-relaxed">
+                <p><strong>Correct answer</strong> {feedback.correctAnswer}</p>
+                <p>{feedback.explanation}</p>
+                {!feedback.correct && feedback.canContinue ? (
+                  <p className="rounded-lg bg-amber-400/10 p-3 text-amber-100">
+                    Use the reasoning above to work through this question again.
+                  </p>
+                ) : null}
+                <Button
+                  ref={focusFeedback}
+                  type="button"
+                  className="min-h-11 w-full sm:w-auto"
+                  onClick={() => setFeedback(null)}
+                >
+                  {feedback.canContinue ? (feedback.correct ? "Next question" : "Try again") : "Return to the world"}
+                </Button>
+              </div>
+            ) : state.encounter ? (
+              <>
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase text-amber-200">
                   <Sparkles className="h-3 w-3" aria-hidden="true" />
@@ -555,39 +644,45 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
                   </div>
                 </div>
               ) : null}
-              <p className="mt-3 text-base font-bold leading-snug text-white sm:text-lg">
-                {state.encounter.question.prompt}
-              </p>
+                  <p className="mt-3 text-base font-bold leading-snug text-white sm:text-lg">
+                    {state.encounter.question.prompt}
+                  </p>
 
-              <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                {state.encounter.question.options.map((option, idx) => (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => engine.answerEncounter(idx)}
-                    className="flex items-center gap-2.5 rounded-xl border border-slate-700 bg-slate-800/90 px-3.5 py-2.5 text-left text-sm font-semibold text-slate-100 transition-all hover:border-amber-400 hover:bg-slate-800"
-                  >
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-950/80 font-mono text-xs font-bold text-amber-300">
-                      {idx + 1}
-                    </span>
-                    <span>{option}</span>
-                  </button>
-                ))}
-              </div>
+                  <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                    {state.encounter.question.options.map((option, idx) => (
+                      <button
+                        key={option}
+                        ref={idx === 0 ? focusFirstAnswer : undefined}
+                        type="button"
+                        onClick={() => submitAnswer(idx)}
+                        className="flex items-center gap-2.5 rounded-xl border border-slate-700 bg-slate-800/90 px-3.5 py-2.5 text-left text-sm font-semibold text-slate-100 transition-all hover:border-amber-400 hover:bg-slate-800"
+                      >
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-950/80 font-mono text-xs font-bold text-amber-300">
+                          {idx + 1}
+                        </span>
+                        <span>{option}</span>
+                      </button>
+                    ))}
+                  </div>
+
 
               <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400">
                 <span>Press [1]–[4] or click an answer</span>
                 <button
                   type="button"
-                  onClick={() => engine.closeEncounter()}
+                  onClick={() => {
+                    setFeedback(null);
+                    engine.closeEncounter();
+                  }}
                   className="text-slate-300 underline hover:text-white"
                 >
                   Retreat [Esc]
                 </button>
               </div>
-            </div>
-          </div>
-        ) : null}
+            </>
+            ) : null}
+          </QuizDialog.Content>
+        </QuizDialog.Root>
 
         {/* Victory Overlay */}
         {state.victory ? (
@@ -620,6 +715,7 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
       {/* Bottom Event Log */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-700/80 bg-slate-900/90 px-4 py-2 text-xs text-slate-300">
         <span>{state.lastMessage}</span>
+
         <span className="font-mono text-[11px] text-slate-400">
           Move: WASD / Arrows · Interact: [E] / [Space]
         </span>

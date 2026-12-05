@@ -76,8 +76,8 @@ export function evaluateSortingSubmission(
         itemId: expectedItem.id,
         correct,
         feedback:
-          expectedItem.feedback ||
-          (correct ? null : `Correct position: Step ${index + 1}`),
+          [correct ? null : `Correct position: Step ${index + 1}.`, expectedItem.feedback]
+          .filter(Boolean).join(" ") || null,
       };
     });
 

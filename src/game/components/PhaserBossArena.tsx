@@ -150,6 +150,12 @@ export function PhaserBossArena({
       data-character-slug={config.character.slug}
       data-boss-slug={config.boss.slug}
     >
+      {latestEvent?.type === "correct" ? (
+        <p className="border-b border-sky-800/60 bg-sky-950/80 px-4 py-2 text-sm font-semibold text-sky-100">
+          Guardian shield shattered
+        </p>
+      ) : null}
+
       {/* Top Battle HUD */}
       <div className="quest-battle-arena__hud grid gap-3 border-b border-slate-800 bg-slate-900/90 px-4 py-3 sm:grid-cols-2">
         <div className="flex items-center gap-3">
