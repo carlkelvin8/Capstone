@@ -17,6 +17,7 @@ export const WORLD_WIDTH = 2400;
 export const WORLD_HEIGHT = 1800;
 export const SPAWN_X = WORLD_WIDTH / 2;
 export const SPAWN_Y = WORLD_HEIGHT / 2;
+export const QUARRY_BRIDGE = { startX: 2114, endX: 2195, halfWidth: 42, stones: 9 };
 
 export const CHAPTER_ORDER: OpenWorldDirection[] = [
   "north",

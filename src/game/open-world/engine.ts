@@ -9,6 +9,7 @@ import {
   createInitialResources,
   createInitialShrines,
   DIRECTION_META,
+  QUARRY_BRIDGE,
   SPAWN_X,
   SPAWN_Y,
 } from "./world-data";
@@ -357,6 +358,17 @@ export class OpenWorldEngine {
     if (this.encounter) return false;
     const monster = this.monsters.find((m) => m.id === id);
     if (!monster || monster.defeated) return false;
+
+    if (monster.direction === "east") {
+      const restored = this.goblins.filter((goblin) => goblin.direction === "east" && goblin.defeated).length;
+      if (restored < QUARRY_BRIDGE.stones || this.heroX < QUARRY_BRIDGE.endX) {
+        this.lastMessage = restored < QUARRY_BRIDGE.stones
+          ? `Restore the Quarry bridge before challenging the guardian (${restored}/${QUARRY_BRIDGE.stones} stones).`
+          : "Cross the restored Quarry bridge to challenge the Knowledge Golem.";
+        this.emit();
+        return false;
+      }
+    }
 
     this.activeDirection = monster.direction;
     const meta = DIRECTION_META[monster.direction];
