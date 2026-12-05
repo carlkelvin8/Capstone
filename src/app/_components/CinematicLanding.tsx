@@ -825,7 +825,7 @@ export function CinematicLanding() {
         }
       >
         <div className="landing-hero-heading" data-landing-reveal>
-          <p className="rpg-kicker">Five heroes. Your story.</p>
+          <p className="rpg-kicker">Choose your hero.</p>
           <h2 id="heroes-title">
             Who will you
             <br />
@@ -1054,7 +1054,7 @@ export function CinematicLanding() {
                     href="#choose-your-hero"
                     onClick={(e) => scrollSmoothToSection(e, "#choose-your-hero")}
                   >
-                    Five Adventurers
+                    Meet the Adventurers
                   </a>
                 </li>
                 <li>
@@ -1096,7 +1096,7 @@ export function CinematicLanding() {
             <div className="landing-footer-col">
               <h4>Classroom Promise</h4>
               <p className="landing-footer-note">
-                Cosmetic-only hero choices, equal physics across all five
+                Cosmetic-only hero choices, equal physics across all
                 adventurers, and server-verified academic grading.
               </p>
               <a

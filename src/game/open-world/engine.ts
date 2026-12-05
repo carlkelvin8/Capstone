@@ -469,6 +469,12 @@ export class OpenWorldEngine {
           remainingInChapter === 0
             ? `The ninth memory returns. The guardian is ready to hear you. Follow the lantern to its trial (${newDmg} DMG).`
             : `A memory returns to Animonia. ${active.question.explanation} Your lantern grows stronger (${newDmg} DMG).`;
+        if (goblin.direction === "east") {
+          const restored = 9 - remainingInChapter;
+          this.lastMessage = remainingInChapter === 0
+            ? "Quarry bridge restored (9/9). Cross the ravine to reach the Knowledge Golem."
+            : `Quarry bridge: ${restored}/9 stones restored. ${active.question.explanation}`;
+        }
         this.emit();
         return { correct: true, monsterDefeated: false, continueMonster: false };
       }
@@ -493,7 +499,6 @@ export class OpenWorldEngine {
       this.encounter = {
         ...active,
         subtitle: `${DIRECTION_META[goblin.direction].chapterTitle} · ${goblin.name} · Power: ${this.getAttackDamage(goblin.direction)} DMG`,
-        question: this.nextQuestion(goblin.subject, "easy"),
         currentDamage: this.getAttackDamage(goblin.direction),
       };
       this.lastMessage = `The lantern flickers, but stays with you. ${active.question.explanation} Use this clue in your next attempt.`;
@@ -576,7 +581,6 @@ export class OpenWorldEngine {
     this.encounter = {
       ...active,
       subtitle: `${meta.chapterTitle} · Boss HP ${monster.hp}/${monster.maxHp} · Your Strike: ${nextDmg} DMG`,
-      question: this.nextQuestion(monster.subject, "easy"),
       bossHp: monster.hp,
       bossMaxHp: monster.maxHp,
       currentDamage: nextDmg,

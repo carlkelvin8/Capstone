@@ -19,6 +19,7 @@ const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 540;
 const HERO_SPEED = 260;
 const INTERACT_RADIUS = 88;
+const QUARRY_BRIDGE = { startX: 2114, endX: 2195, halfWidth: 42, stones: 9 };
 
 type InteractTarget =
   | { kind: "tree" | "rock"; id: string; label: string; dist: number; x: number; y: number }
@@ -63,6 +64,13 @@ export class OpenWorldScene extends Phaser.Scene {
   private goblinVisuals = new Map<string, GoblinVisual>();
   private monsterVisuals = new Map<string, MonsterVisual>();
 
+  private quarryApproach!: Phaser.GameObjects.Arc;
+  private quarryBeacon!: Phaser.GameObjects.Arc;
+  private reducedMotion = false;
+  private modalOpen = false;
+  private readonly quarryStones: Phaser.GameObjects.Rectangle[] = [];
+  private readonly pineLanterns: Phaser.GameObjects.Arc[] = [];
+
   private rotatingRings: Phaser.GameObjects.Image[] = [];
   private fireGlows: Phaser.GameObjects.Image[] = [];
 
@@ -93,6 +101,16 @@ export class OpenWorldScene extends Phaser.Scene {
   public setVirtualMove(dx: number, dy: number): void {
     this.virtualDx = dx;
     this.virtualDy = dy;
+  }
+
+  public setModalOpen(open: boolean): void {
+    this.modalOpen = open;
+    if (!open) this.syncQuarryProgress(this.cfg.engine.getState());
+    this.setVirtualMove(0, 0);
+    if (this.input.keyboard) {
+      this.input.keyboard.resetKeys();
+      this.input.keyboard.enabled = !open;
+    }
   }
 
   public triggerInteract(): void {
@@ -145,6 +163,7 @@ export class OpenWorldScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.createWorldTextures();
     this.buildTerrain();
     this.buildAmbientParticles();
@@ -176,6 +195,7 @@ export class OpenWorldScene extends Phaser.Scene {
       this.unsubscribe?.();
     });
 
+    this.syncVisualStates();
     this.cfg.onReady?.();
   }
 
@@ -585,6 +605,34 @@ export class OpenWorldScene extends Phaser.Scene {
         yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
     }
 
+    // Each recovered Pine memory relights one lantern along the northern road.
+    this.pineLanterns.length = 0;
+    for (let step = 0; step < 9; step++) {
+      const x = SPAWN_X + (step % 2 === 0 ? -35 : 35);
+      const y = SPAWN_Y - 166 - step * 65;
+      this.pineLanterns.push(
+        this.add.circle(x, y, 7, 0x334155).setStrokeStyle(2, 0x94a3b8).setDepth(4)
+      );
+    }
+
+    const { startX, endX, halfWidth, stones } = QUARRY_BRIDGE;
+    this.add.rectangle((startX + endX) / 2, WORLD_HEIGHT / 2, endX - startX, WORLD_HEIGHT, 0x080f1c)
+      .setStrokeStyle(2, 0x475569).setDepth(4);
+
+    this.quarryApproach = this.add.circle(0, 0, 29, 0x38bdf8, 0.15)
+      .setStrokeStyle(2, 0x7dd3fc).setDepth(6).setVisible(false);
+    this.quarryBeacon = this.add.circle(SPAWN_X + 1010, SPAWN_Y, 53, 0x38bdf8, 0.24)
+      .setStrokeStyle(3, 0x7dd3fc).setDepth(6).setVisible(false);
+    this.quarryStones.length = 0;
+    const stoneWidth = (endX - startX) / stones;
+    for (let index = 0; index < stones; index++) {
+      this.quarryStones.push(
+        this.add.rectangle(startX + (index + 0.5) * stoneWidth, SPAWN_Y,
+          stoneWidth, halfWidth * 2, 0x94a3b8)
+          .setStrokeStyle(1, 0x475569).setDepth(5).setVisible(false)
+      );
+    }
+
     // Central Sanctuary Camp Plaza
     const plaza = this.add.graphics().setDepth(4);
     plaza.fillStyle(0x1e293b, 0.96);
@@ -732,6 +780,13 @@ export class OpenWorldScene extends Phaser.Scene {
   private syncVisualStates(): void {
     const snap = this.cfg.engine.getState();
 
+    const recovered = snap.chapters.find((chapter) => chapter.direction === "north")?.goblinsDefeated ?? 0;
+    this.pineLanterns.forEach((lamp, index) => {
+      lamp.setFillStyle(index < recovered ? 0xfde68a : 0x334155);
+    });
+
+    if (!this.modalOpen) this.syncQuarryProgress(snap);
+
     // Sync hero position on respawn/reset
     if (Math.hypot(this.hero.x - snap.heroX, this.hero.y - snap.heroY) > 64) {
       this.virtualDx = 0;
@@ -808,7 +863,26 @@ export class OpenWorldScene extends Phaser.Scene {
     }
   }
 
+  private syncQuarryProgress(snap: ReturnType<OpenWorldEngine["getState"]>): void {
+    const quarryProgress = snap.chapters.find((chapter) => chapter.direction === "east")?.goblinsDefeated ?? 0;
+    this.quarryStones.forEach((stone, index) => {
+      const restored = index < quarryProgress;
+      if (restored && !stone.visible && !this.reducedMotion) {
+        stone.setAlpha(0.35).setScale(0.65, 0.8);
+        this.tweens.add({
+          targets: stone, alpha: 1, scaleX: 1, scaleY: 1,
+          duration: 380, ease: "Cubic.easeOut",
+        });
+      }
+      stone.setVisible(restored);
+    });
+
+    const quarryCleared = snap.chapters.some((chapter) => chapter.direction === "east" && chapter.bossDefeated);
+    this.quarryBeacon.setVisible(quarryCleared);
+  }
+
   private playFxEvent(evt: NonNullable<ReturnType<OpenWorldEngine["getState"]>["fxEvent"]>): void {
+    if (this.reducedMotion) return;
     this.spawnFloatingText(evt.x, evt.y - 36, evt.text, evt.color);
 
     if (evt.kind === "hit" || evt.kind === "defeat") {
@@ -1241,7 +1315,7 @@ export class OpenWorldScene extends Phaser.Scene {
     }
 
     let moving = false;
-    if (!snap.encounter) {
+    if (!snap.encounter && !this.modalOpen) {
       let dx = this.virtualDx;
       let dy = this.virtualDy;
 
@@ -1266,7 +1340,12 @@ export class OpenWorldScene extends Phaser.Scene {
           44,
           WORLD_HEIGHT - 44
         );
-        this.hero.setPosition(nextX, nextY);
+        const { startX, endX, halfWidth } = QUARRY_BRIDGE;
+        const bridgeReady = this.quarryStones.every((stone) => stone.visible);
+        const canStandAt = (x: number, y: number) =>
+          x <= startX || x >= endX || (bridgeReady && Math.abs(y - SPAWN_Y) <= halfWidth - 8);
+        if (canStandAt(nextX, this.hero.y)) this.hero.x = nextX;
+        if (canStandAt(this.hero.x, nextY)) this.hero.y = nextY;
         if (dx < 0) this.hero.setFlipX(true);
         if (dx > 0) this.hero.setFlipX(false);
 
@@ -1275,8 +1354,8 @@ export class OpenWorldScene extends Phaser.Scene {
         if (this.dustCooldown <= 0) {
           this.dustCooldown = 140;
           const dust = this.add
-            .circle(nextX, nextY + 24, 4, 0xe2e8f0, 0.5)
-            .setDepth(nextY - 3);
+            .circle(this.hero.x, this.hero.y + 24, 4, 0xe2e8f0, 0.5)
+            .setDepth(this.hero.y - 3);
           this.tweens.add({
             targets: dust,
             scale: 2.1,
@@ -1322,6 +1401,13 @@ export class OpenWorldScene extends Phaser.Scene {
 
     // Proximity prompt
     this.nearestTarget = this.findNearestTarget(this.hero.x, this.hero.y);
+    const target = this.nearestTarget;
+    const quarryTarget = target?.id.startsWith("goblin-east-") || target?.id === "monster-east";
+    this.quarryApproach.setVisible(Boolean(quarryTarget && !snap.encounter));
+    if (target && quarryTarget) {
+      this.quarryApproach.setPosition(target.x, target.y + 12)
+        .setScale(this.reducedMotion ? 1 : 1 + Math.sin(time / 175) * 0.09);
+    }
     if (this.nearestTarget && !snap.encounter) {
       this.promptText
         .setText(`[E / Space] ${this.nearestTarget.label}`)

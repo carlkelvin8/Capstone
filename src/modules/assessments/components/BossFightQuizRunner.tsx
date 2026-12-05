@@ -393,13 +393,14 @@ export function BossFightQuizRunner({
             </Badge>
           </div>
           {session.showExplanations && stepOutcome.explanation ? (
-            <p className="quest-battle-runner__explanation text-xs text-muted-foreground">
+            <p className="quest-battle-runner__explanation text-base leading-relaxed text-muted-foreground">
               {stepOutcome.explanation}
             </p>
           ) : null}
           <div className="flex justify-end">
             <Button
-              className="quest-battle-runner__advance"
+              autoFocus
+              className="quest-battle-runner__advance min-h-11"
               size="sm"
               onClick={handleAdvanceAfterOutcome}
             >

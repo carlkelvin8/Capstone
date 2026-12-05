@@ -80,7 +80,7 @@ export function MultipleChoiceGame({
                 ))}
               </div>
               {fb ? (
-                <div className="rounded bg-secondary/50 px-2.5 py-1.5 text-xs">
+                <div className="rounded bg-secondary/50 px-2.5 py-2 text-sm leading-relaxed">
                   <span className="font-semibold">
                     {fb.correct ? "Correct." : "Incorrect."}
                   </span>{" "}
@@ -94,6 +94,7 @@ export function MultipleChoiceGame({
         })}
       </div>
 
+      <p role="status">{result ? `${result.correctItems} of ${result.totalItems} correct.` : ""}</p>
       <div className="flex justify-end">
         {result ? (
           !result.passed ? (

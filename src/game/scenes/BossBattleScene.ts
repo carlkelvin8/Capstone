@@ -156,12 +156,48 @@ export class BossBattleScene extends Phaser.Scene {
 
     this.time.delayedCall(220, () => {
       questSfx.hitVillain(false);
+      if (this.bossSprite) this.playShieldBreak(this.bossSprite.x - 24, this.bossSprite.y - 76);
       if (!this.cfg.reducedMotion) this.cameras.main.shake(170, 0.007);
       this.bossController?.playState("hurt", {
         force: true,
         onComplete: () => this.bossController?.playState("idle", { force: true }),
       });
     });
+  }
+
+  private playShieldBreak(x: number, y: number): void {
+    if (this.cfg.reducedMotion) return;
+
+    const color = 0x7dd3fc;
+    const ring = this.add.circle(x, y, 22).setStrokeStyle(3, color).setDepth(100);
+    this.tweens.add({
+      targets: ring,
+      scale: 1.8,
+      alpha: 0,
+      duration: 260,
+      ease: "Cubic.easeOut",
+      onComplete: () => ring.destroy(),
+    });
+
+    for (let index = 0; index < 6; index++) {
+      const angle = (index * Math.PI) / 3;
+      const dx = Math.cos(angle);
+      const dy = Math.sin(angle);
+      const shard = this.add.triangle(
+        x + dx * 22, y + dy * 22, 0, 0, 10, 4, 4, 11, color
+      ).setRotation(angle).setDepth(101);
+
+      this.tweens.add({
+        targets: shard,
+        x: shard.x + dx * 34,
+        y: shard.y + dy * 34,
+        rotation: angle + 1.2,
+        alpha: 0,
+        duration: 340,
+        ease: "Cubic.easeOut",
+        onComplete: () => shard.destroy(),
+      });
+    }
   }
 
   public playIncorrectAnswerEvent(label = "Shield Hit"): void {

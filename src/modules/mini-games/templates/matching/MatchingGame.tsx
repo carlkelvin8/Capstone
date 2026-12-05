@@ -41,6 +41,10 @@ export function MatchingGame({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 text-sm">
+      <p role="status">
+        {result ? `${result.correctItems} of ${result.totalItems} pairs matched.`
+          : `${payload.leftItems.filter((item) => matches[item.id]).length} of ${payload.leftItems.length} pairs selected.`}
+      </p>
       <div className="space-y-2.5">
         {payload.leftItems.map((item) => {
           const fb = feedbackById.get(item.id);
@@ -69,7 +73,7 @@ export function MatchingGame({
                       [item.id]: e.target.value,
                     }))
                   }
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                 >
                   <option value="">Choose matching item...</option>
                   {payload.rightOptions.map((opt) => (

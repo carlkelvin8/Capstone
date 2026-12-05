@@ -74,7 +74,11 @@ export function evaluateMultipleChoiceSubmission(
       return {
         itemId: question.id,
         correct,
-        feedback: question.feedback || null,
+        feedback: correct
+          ? question.feedback || null
+          : [`Correct answer: ${question.options[question.correctIndex]}.`, question.feedback]
+              .filter(Boolean)
+              .join(" "),
       };
     }
   );
