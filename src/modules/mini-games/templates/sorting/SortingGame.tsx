@@ -21,6 +21,7 @@ export function SortingGame({
   onSubmit,
   onRetry,
 }: SortingGameProps) {
+  const [moveAnnouncement, setMoveAnnouncement] = useState("");
   const [orderedItems, setOrderedItems] = useState(payload.items);
   const [assignments, setAssignments] = useState<Record<string, string>>({});
 
@@ -36,6 +37,7 @@ export function SortingGame({
     copy[index] = copy[targetIdx]!;
     copy[targetIdx] = temp;
     setOrderedItems(copy);
+    setMoveAnnouncement(`${temp.label} moved to step ${targetIdx + 1} of ${copy.length}.`);
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -59,6 +61,7 @@ export function SortingGame({
   }
 
   function handleRetry() {
+    setMoveAnnouncement("");
     setOrderedItems(payload.items);
     setAssignments({});
     onRetry();
@@ -85,8 +88,9 @@ export function SortingGame({
                       type="button"
                       variant="outline"
                       size="icon"
-                      className="size-11 shrink-0"
-                      disabled={idx === 0 || Boolean(result) || isSubmitting}
+                      className="size-11 shrink-0 aria-disabled:opacity-50"
+                      aria-disabled={idx === 0}
+                      disabled={Boolean(result) || isSubmitting}
                       aria-label={`Move ${item.label} up`}
                       onClick={() => moveItem(idx, -1)}
                     >
@@ -96,12 +100,9 @@ export function SortingGame({
                       type="button"
                       variant="outline"
                       size="icon"
-                      className="size-11 shrink-0"
-                      disabled={
-                        idx === orderedItems.length - 1 ||
-                        Boolean(result) ||
-                        isSubmitting
-                      }
+                      className="size-11 shrink-0 aria-disabled:opacity-50"
+                      aria-disabled={idx === orderedItems.length - 1}
+                      disabled={Boolean(result) || isSubmitting}
                       aria-label={`Move ${item.label} down`}
                       onClick={() => moveItem(idx, 1)}
                     >
@@ -171,6 +172,7 @@ export function SortingGame({
         </div>
       )}
 
+      <p role="status" className="sr-only">{moveAnnouncement}</p>
       <p role="status">{result ? `${result.correctItems} of ${result.totalItems} items in the right place.` : ""}</p>
       <div className="flex justify-end">
         {result ? (
