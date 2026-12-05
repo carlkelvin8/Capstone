@@ -141,9 +141,9 @@ export async function fetchAuthorizedStudentWorlds(
   studentId: string
 ): Promise<StudentWorldSummary[]> {
   const supabase = await createSupabaseServerClient();
-  const context = await fetchStudentEnrollmentContext(studentId);
 
-  const [worldsRes, unitsRes, questsRes, progressRes] = await Promise.all([
+  const [context, worldsRes, unitsRes, questsRes, progressRes] = await Promise.all([
+    fetchStudentEnrollmentContext(studentId),
     supabase
       .from("game_maps")
       .select(
