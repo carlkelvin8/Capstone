@@ -577,6 +577,14 @@ export class OpenWorldScene extends Phaser.Scene {
     roadEdges.strokeRect(SPAWN_X - 46, 170, 92, WORLD_HEIGHT - 340);
     roadEdges.strokeRect(190, SPAWN_Y - 46, WORLD_WIDTH - 380, 92);
 
+    // Animated markers make the southern main road readable at camera zoom.
+    for (let y = SPAWN_Y + 190; y < WORLD_HEIGHT - 170; y += 110) {
+      const marker = this.add.triangle(SPAWN_X, y, -9, -5, 9, -5, 0, 8, 0xfbbf24, 0.7).setDepth(4);
+      this.tweens.add({ targets: marker, alpha: 0.25, y: y + 12,
+        duration: 950, delay: (y - SPAWN_Y) * 2,
+        yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    }
+
     // Central Sanctuary Camp Plaza
     const plaza = this.add.graphics().setDepth(4);
     plaza.fillStyle(0x1e293b, 0.96);
@@ -726,6 +734,13 @@ export class OpenWorldScene extends Phaser.Scene {
 
     // Sync hero position on respawn/reset
     if (Math.hypot(this.hero.x - snap.heroX, this.hero.y - snap.heroY) > 64) {
+      this.virtualDx = 0;
+      this.virtualDy = 0;
+      this.walkBobPhase = 0;
+      this.dustCooldown = 0;
+      this.isWalking = false;
+      this.hero.setTexture(`ow-hero-${this.cfg.character.slug}-idle`)
+        .setDisplaySize(68, 68).setAngle(0).setFlipX(false);
       this.hero.setPosition(snap.heroX, snap.heroY);
       this.cameras.main.flash(320, 255, 220, 140, false);
     }
@@ -1240,7 +1255,7 @@ export class OpenWorldScene extends Phaser.Scene {
       if (dx !== 0 || dy !== 0) {
         moving = true;
         const len = Math.hypot(dx, dy);
-        const dt = delta / 1000;
+        const dt = Math.min(delta, 50) / 1000;
         const nextX = Phaser.Math.Clamp(
           this.hero.x + (dx / len) * HERO_SPEED * dt,
           44,
@@ -1294,9 +1309,13 @@ export class OpenWorldScene extends Phaser.Scene {
         68 - Math.sin(this.walkBobPhase) * 2.5
       );
     } else {
-      this.hero.setDisplaySize(68, 68);
+      const breath = Math.sin(time * 0.003) * 0.8;
+      this.hero.setDisplaySize(68 - breath * 0.4, 68 + breath);
     }
 
+    this.hero.setAngle(moving ? Math.sin(this.walkBobPhase * 0.5) * 3 : 0);
+    this.heroShadow.setScale(moving ? 1 + Math.sin(this.walkBobPhase) * 0.08 : 1);
+    this.heroAura.setAlpha(0.36 + Math.sin(time * 0.004) * 0.09);
     this.heroAura.setPosition(this.hero.x, this.hero.y + 20).setDepth(this.hero.y - 2);
     this.heroShadow.setPosition(this.hero.x, this.hero.y + 25).setDepth(this.hero.y - 1);
     this.hero.setDepth(this.hero.y);
