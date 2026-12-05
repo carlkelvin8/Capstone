@@ -68,7 +68,7 @@ export const DIRECTION_META: Record<
     color: "#34d399",
     chapterTitle: "Chapter I · The Whispering Pines",
     chapterOpening:
-      "Timber Goblins are blocking the forest trail! Defeat 9 scouts to awaken Eco Titan.",
+      "At camp, a lantern whispers your name. Animonia is forgetting itself: rivers have lost their courses and birds their songs. Follow the first lost memory into the Pines.",
   },
   east: {
     title: "Numberland Quarry",
@@ -77,7 +77,7 @@ export const DIRECTION_META: Record<
     color: "#38bdf8",
     chapterTitle: "Chapter II · The Numberland Quarry",
     chapterOpening:
-      "Quarry Goblins stole the crystal runes! Clear 9 scouts to face Knowledge Golem.",
+      "The quarry’s water wheel has stopped. A worker presses a cracked measuring rune into your hand: without it, the village cannot rebuild.",
   },
   south: {
     title: "Lexicon Ruins",
@@ -86,7 +86,7 @@ export const DIRECTION_META: Record<
     color: "#fbbf24",
     chapterTitle: "Chapter III · The Lexicon Ruins",
     chapterOpening:
-      "Scribe Goblins scrambled the ancient scrolls! Defeat 9 scouts to challenge Grammar Wyrm.",
+      "The ruins contain letters that never reached home. A young courier asks you to recover her brother’s message before its words disappear.",
   },
   west: {
     title: "Astral Overlook",
@@ -95,7 +95,7 @@ export const DIRECTION_META: Record<
     color: "#c084fc",
     chapterTitle: "Chapter IV · The Astral Overlook",
     chapterOpening:
-      "Shadow Goblins guard the starlit ridge! Vanquish 9 scouts to confront Astral Sentinel.",
+      "The restored memories point to the Astral Overlook. Here, the first lantern was lit by students who dared to ask why.",
   },
 };
 
@@ -113,49 +113,49 @@ const GOBLIN_TITLES = [
 
 const GOBLIN_STORY_BEATS: Record<OpenWorldDirection, string[]> = {
   north: [
-    "A forest scout leaps from the ferns—answer to clear the trailhead!",
-    "Leaves rustle as a second goblin blocks the mossy bridge.",
-    "A lantern goblin guards the creek; your wisdom lights the way.",
-    "Mid-forest ambush! Answer swiftly to power up your blade.",
-    "Halfway through the Pines—a slinger goblin aims from the pines!",
-    "A shield goblin stands before the Elder Grove.",
-    "Runic symbols glow on a goblin's club—break its guard!",
-    "The Captain Goblin rallies the last forest patrol.",
-    "Final Gatekeeper! Defeat this goblin to summon Eco Titan!",
-  ],
+    "At camp, a lantern whispers your name. Animonia is forgetting itself: rivers have lost their courses and birds their songs. Follow the first lost memory into the Pines.",
+    "A scout guards a seed that will not sprout. The forest remembers that living things need more than wishes. Use science to wake its first root.",
+    "The creek runs cloudy. A goblin insists the water is safe because it shines. Look beyond appearances; the villagers downstream are counting on your evidence.",
+    "A lantern reveals empty nests. The creatures did not vanish at random: something broke their connections. Recover the clue hidden in this trial.",
+    "You find a child’s drawing of Eco Titan sheltering the village. Why would its protector silence the forest? A scout holds the missing corner.",
+    "The restored drawing shows a storm of blank pages. Titan sealed the forest to keep the storm out, trapping its own memories inside.",
+    "A frightened goblin lowers its club. “We were told questions were dangerous.” Show it that testing an idea can protect the forest.",
+    "The captain admits each seal holds a piece of the guardian’s memory. Your discoveries have been returning those pieces, one answer at a time.",
+    "The last gatekeeper offers the oldest seed. “Do not destroy our guardian. Help it remember.” Beyond the roots, Titan stirs."
+],
   east: [
-    "A quarry scout blocks the eastern gate with a math riddle!",
-    "Sparks fly as a second goblin guards the stone cart.",
-    "A lantern goblin hides behind the crystal pillars.",
-    "The quarry deepens—solve this puzzle to push forward!",
-    "Halfway to the core! A slinger goblin guards the bridge.",
-    "A shield goblin blocks the runic quarry steps.",
-    "Glowing numbers swirl around a runic goblin.",
-    "The Quarry Captain steps forward—your combo grows stronger!",
-    "Final Gatekeeper! Clear this goblin to face Knowledge Golem!",
-  ],
+    "The quarry’s water wheel has stopped. A worker presses a cracked measuring rune into your hand: without it, the village cannot rebuild.",
+    "A scout has divided supplies unfairly. Restore the quantities so every family receives enough to begin again.",
+    "The bridge stones carry a broken pattern. The golem once taught apprentices here; now its instructions repeat without meaning.",
+    "A lantern shines on two conflicting plans. Choose through reasoning, because a bridge must hold real people, not just look complete.",
+    "Inside a cart you discover Titan’s warning: “The storm feeds on certainty without understanding.” Someone removed the rest.",
+    "A goblin confesses that the golem locked every tool away after one apprentice made a mistake. The quarry has stood silent ever since.",
+    "The runic locks respond to your reasoning. A mistake is a clue to repair, you realize, not a reason to stop building.",
+    "The captain brings the missing warning: “Leave room to learn again.” The golem has forgotten its own lesson.",
+    "The gatekeeper returns the apprentice’s unfinished plan. Carry it into the forge and show the guardian that understanding can be rebuilt."
+],
   south: [
-    "A mischievous goblin clutches torn pages from the southern ruins.",
-    "Echoes ring out as a briar goblin blocks the stone archway.",
-    "A lantern goblin guards the fallen library pillars.",
-    "Ancient ink glows—answer correctly to mend the scroll!",
-    "Halfway through the Ruins! A slinger goblin challenges your words.",
-    "A shield goblin stands watch at Scribe's Plaza.",
-    "Arcane letters orbit a runic goblin—decode its riddle!",
-    "The Ruin Captain blocks the grand staircase.",
-    "Final Gatekeeper! Defeat this goblin to awaken Grammar Wyrm!",
-  ],
+    "The ruins contain letters that never reached home. A young courier asks you to recover her brother’s message before its words disappear.",
+    "A scout holds a sentence with its meaning twisted. Read carefully: someone may be asking for help, not issuing a threat.",
+    "Two accounts describe the same night differently. Find what each actually says before deciding whom to believe.",
+    "A librarian’s lantern reveals erased names. The Wyrm kept every story safe, but began removing any passage that caused disagreement.",
+    "The courier recognizes her brother’s handwriting: he was an apprentice at the quarry. His mistake became a story nobody was allowed to question.",
+    "A broken letter reveals that he returned to help. The ending was lost when the Wyrm sealed the archive.",
+    "The goblins have memorized the official account. Use language and evidence to open space for the voices it left out.",
+    "The captain gives you the final page. The guardians acted together to stop the storm; fear slowly changed protection into silence.",
+    "The courier’s message reads: “I am still learning. Please keep the light on.” Bring those words to the Wyrm, keeper of unfinished stories."
+],
   west: [
-    "A shadow scout emerges from the starlit mist!",
-    "Floating crystals hum as a second goblin bars the ridge.",
-    "A lantern goblin holds a stolen starlight shard.",
-    "The astral wind rises—answer to steady your footing!",
-    "Halfway to the Overlook! A slinger goblin tests your lore.",
-    "A shield goblin guards the Starlight Altar.",
-    "Cosmic runes shimmer around an elite runic goblin.",
-    "The Astral Captain stands before the final summit.",
-    "Final Gatekeeper! Defeat this goblin to confront Astral Sentinel!",
-  ],
+    "The restored memories point to the Astral Overlook. Here, the first lantern was lit by students who dared to ask why.",
+    "A shadow scout repeats an old answer to a new problem. Use what you have learned, but examine what has changed.",
+    "The stolen starlight reveals the storm’s true name: the Hush. It grows whenever fear keeps a question unasked.",
+    "The Sentinel built the seals to contain it. Each locked memory made the Hush stronger while Animonia grew quieter.",
+    "You hear the apprentice, the courier, and the forest scout through the lantern. The world is returning because its people are sharing what they know.",
+    "A shield goblin asks what happens if you fail. The lantern answers: “We explain, we listen, and we try again.”",
+    "The last runes require the habits of every realm: observe closely, reason carefully, and understand the words before you act.",
+    "The captain steps aside. “The Sentinel believes it must know everything alone.” Carry the voices of Animonia into its final trial.",
+    "At the summit, the lantern opens into a sky of unfinished questions. You are not here to prove you never make mistakes. You are here to bring learning back."
+],
 };
 
 export function createInitialGoblins(): GoblinNodeData[] {
@@ -387,7 +387,7 @@ export function createInitialMonsters(): MonsterNodeData[] {
       subject: "science",
       boss: resolveBossDefinition("eco-titan"),
       storyIntro:
-        "The canopy trembles! Eco Titan rises to test your mastery of Science.",
+        "Eco Titan rises around the oldest seed. “If I open the forest, how will I keep it safe?” Each science answer restores a memory of how living things survive together. Break the seal, not the guardian.",
       x: 1200,
       y: 175,
       hp: 100,
@@ -400,7 +400,7 @@ export function createInitialMonsters(): MonsterNodeData[] {
       subject: "math",
       boss: resolveBossDefinition("knowledge-golem"),
       storyIntro:
-        "Stone pillars ignite! Knowledge Golem challenges your Mathematics power.",
+        "Knowledge Golem holds the unfinished bridge plan. “One wrong stone could hurt them.” Use mathematics to restore its trust in careful reasoning, revision, and the apprentices it once taught.",
       x: 2210,
       y: 900,
       hp: 100,
@@ -413,7 +413,7 @@ export function createInitialMonsters(): MonsterNodeData[] {
       subject: "english",
       boss: resolveBossDefinition("grammar-wyrm"),
       storyIntro:
-        "Arcane pages swirl! Grammar Wyrm descends to test your English mastery.",
+        "Grammar Wyrm coils around the unsent letter. “A story with no ending cannot hurt anyone.” Use your understanding of language to return the missing voices and let their story continue.",
       x: 1200,
       y: 1625,
       hp: 100,
@@ -426,7 +426,7 @@ export function createInitialMonsters(): MonsterNodeData[] {
       subject: "science",
       boss: ASTRAL_SENTINEL_BOSS,
       storyIntro:
-        "Starlight converges! Astral Sentinel awaits at the edge of the world.",
+        "The Astral Sentinel asks you to surrender the lantern. “I can keep them safe if no one questions the seals.” Answer with the knowledge gathered across Animonia. Help its final guardian choose trust over silence.",
       x: 190,
       y: 900,
       hp: 100,

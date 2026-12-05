@@ -77,7 +77,7 @@ export class OpenWorldEngine {
   private nearestPrompt: string | null = null;
   private encounter: ActiveEncounter | null = null;
   private lastMessage =
-    "Chapter I begins! Follow the golden quest arrow to defeat 9 Goblins, power up your damage, and face Eco Titan!";
+    "The camp lantern is fading. Animonia is losing its memories. Follow its light into the Pines; every discovery can bring a piece of the world back.";
   private fxEvent: WorldFxEvent | null = null;
   private fxSeq = 0;
   private seedCounter = 101;
@@ -163,7 +163,7 @@ export class OpenWorldEngine {
 
     let storylineText = meta.chapterOpening;
     if (boss.defeated) {
-      storylineText = `${boss.boss.name} has been vanquished! ${meta.title} is at peace.`;
+      storylineText = `${boss.boss.name} remembers its promise. The seal over ${meta.title} is broken; its people can learn and rebuild again.`;
     } else if (goblinsDefeated >= dirGoblins.length) {
       storylineText = `All 9 Goblins defeated! Step 10/10: ${boss.storyIntro}`;
     } else {
@@ -348,7 +348,7 @@ export class OpenWorldEngine {
       goblinId: goblin.id,
       currentDamage: this.getAttackDamage(goblin.direction),
     };
-    this.lastMessage = `${goblin.name} blocks the path! Answer correctly to slay it and boost your damage.`;
+    this.lastMessage = `${goblin.name} guards a memory seal. Use what you know to loosen its hold on Animonia.`;
     this.emit();
     return true;
   }
@@ -459,7 +459,7 @@ export class OpenWorldEngine {
           "goblin",
           goblin.x,
           goblin.y,
-          `SLAIN! (${newDmg} DMG)`,
+          `SEAL RESTORED! (${newDmg} DMG)`,
           "#86efac"
         );
         const remainingInChapter = this.goblins.filter(
@@ -467,8 +467,8 @@ export class OpenWorldEngine {
         ).length;
         this.lastMessage =
           remainingInChapter === 0
-            ? `★ ${goblin.name} slain! All 9 Goblins cleared — Boss Battle (10/10) unlocked with ${newDmg} DMG!`
-            : `★ ${goblin.name} slain! Streak ${this.correctStreak} → Attack Power is now ${newDmg} DMG!`;
+            ? `The ninth memory returns. The guardian is ready to hear you. Follow the lantern to its trial (${newDmg} DMG).`
+            : `A memory returns to Animonia. ${active.question.explanation} Your lantern grows stronger (${newDmg} DMG).`;
         this.emit();
         return { correct: true, monsterDefeated: false, continueMonster: false };
       }
@@ -496,7 +496,7 @@ export class OpenWorldEngine {
         question: this.nextQuestion(goblin.subject, "easy"),
         currentDamage: this.getAttackDamage(goblin.direction),
       };
-      this.lastMessage = `Missed! Streak reset. ${active.question.explanation}`;
+      this.lastMessage = `The lantern flickers, but stays with you. ${active.question.explanation} Use this clue in your next attempt.`;
       this.emit();
       return { correct: false, monsterDefeated: false, continueMonster: true };
     }
@@ -530,8 +530,8 @@ export class OpenWorldEngine {
         const nextDir = this.resolveActiveDirection();
         const allCleared = this.monsters.every((m) => m.defeated);
         this.lastMessage = allCleared
-          ? `★ ${monster.boss.name} defeated! All 4 Realm Bosses vanquished!`
-          : `★ ${monster.boss.name} defeated! Next quest: ${DIRECTION_META[nextDir].chapterTitle}!`;
+          ? `The Sentinel lowers its shield. The Hush dissolves as voices return across Animonia. At camp, the courier hangs her brother’s letter beside the lantern: “Keep the light on.” The guardians will protect questions now. Your expedition ends; the world’s next story begins with what you ask tomorrow.`
+          : `${monster.boss.name} is freed from the seal. A recovered memory points toward ${DIRECTION_META[nextDir].title}. The lantern carries your discoveries onward.`;
         this.emit();
         return { correct: true, monsterDefeated: true, continueMonster: false };
       }
@@ -581,7 +581,7 @@ export class OpenWorldEngine {
       bossMaxHp: monster.maxHp,
       currentDamage: nextDmg,
     };
-    this.lastMessage = `Missed! Streak reset to 0. ${active.question.explanation}`;
+    this.lastMessage = `The guardian pauses to let you reconsider. ${active.question.explanation} A mistake can show the next step.`;
     this.emit();
     return { correct: false, monsterDefeated: false, continueMonster: true };
   }
@@ -610,7 +610,7 @@ export class OpenWorldEngine {
     this.nearestPrompt = null;
     this.encounter = null;
     this.lastMessage =
-      "New expedition started! Follow the golden quest arrow to slay Goblins (1–9) and defeat all 4 Bosses!";
+      "The lantern calls again. Animonia’s memories are waiting beyond camp. Follow the golden light and discover why its guardians closed the world.";
     this.emit();
   }
 }
