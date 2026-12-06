@@ -16,6 +16,7 @@ export function ClassroomSubNav({ classroomId }: ClassroomSubNavProps) {
     {href: `/teacher/classes/${classroomId}/announcements`, label: "Announcements & Goals"},
     { href: CLASSROOM_ROUTES.detail(classroomId), label: "Details" },
     { href: CLASSROOM_ROUTES.students(classroomId), label: "Students" },
+    { href: CLASSROOM_ROUTES.attendance(classroomId), label: "Attendance" },
     { href: CLASSROOM_ROUTES.assignments(classroomId), label: "Assignments" },
     { href: CLASSROOM_ROUTES.progress(classroomId), label: "Progress" },
   ];
