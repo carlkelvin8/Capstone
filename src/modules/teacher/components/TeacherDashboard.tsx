@@ -143,7 +143,7 @@ export function TeacherDashboard({
         action={
           summary.recentActivity.length > 0 ? (
             <Badge variant="secondary" className="tabular-nums">
-              {summary.recentActivity.length} total
+              {summary.recentActivity.length} recent
             </Badge>
           ) : undefined
         }

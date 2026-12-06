@@ -157,8 +157,8 @@ export function PhaserBossArena({
       ) : null}
 
       {/* Top Battle HUD */}
-      <div className="quest-battle-arena__hud grid gap-3 border-b border-slate-800 bg-slate-900/90 px-4 py-3 sm:grid-cols-2">
-        <div className="flex items-center gap-3">
+      <div className="quest-battle-arena__hud grid grid-cols-1 gap-3 border-b border-slate-800 bg-slate-900/90 px-3 py-3 sm:grid-cols-2 sm:px-4">
+        <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-slate-700 bg-slate-800 p-1">
             <Image
               src={config.character.portraitPath}
@@ -171,8 +171,10 @@ export function PhaserBossArena({
             />
           </div>
           <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex items-center justify-between text-xs">
-              <span className="truncate font-semibold">{config.character.name}</span>
+            <div className="flex min-w-0 flex-col items-start gap-0.5 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-1">
+              <span className="max-w-full break-words font-semibold sm:truncate" title={config.character.name}>
+                {config.character.name}
+              </span>
               <span className="tabular-nums text-emerald-300">
                 {studentHp}/{config.studentMaxHp} HP
               </span>
@@ -193,13 +195,15 @@ export function PhaserBossArena({
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex min-w-0 flex-col items-start gap-0.5 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-1">
               <span className="tabular-nums text-rose-300">
                 {bossHp}/{config.bossMaxHp} HP
               </span>
-              <span className="truncate font-semibold">{config.bossName}</span>
+              <span className="max-w-full break-words font-semibold sm:truncate" title={config.bossName}>
+                {config.bossName}
+              </span>
             </div>
             <div
               role="progressbar"

@@ -3,8 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { announceSaved } from "@/shared/ui/save-confirmation";
+import { useFormDirty } from "@/shared/ui/use-form-dirty";
 import { Button } from "@/shared/ui/button";
+import { ActionFeedback, UnsavedChangesNotice } from "@/shared/ui/action-feedback";
 import { ErrorState } from "@/shared/ui/error-state";
+import { useUnsavedChangesGuard } from "@/shared/ui/use-unsaved-changes-guard";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import type { MiniGameType } from "@/shared/supabase/types";
@@ -22,6 +26,10 @@ export function MiniGameCmsForm({ initial, lessons, lessonId }: MiniGameCmsFormP
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [isDirty, setIsDirty] = useState(false);
+  const dirtyForm = useFormDirty(setIsDirty);
+  useUnsavedChangesGuard(isDirty || isPending, isPending ? "Your save is finishing. Leave this page?" : undefined);
   const [gameType, setGameType] = useState<MiniGameType>(
     initial?.game_type === "quiz_battle"
       ? "multiple_choice"
@@ -54,27 +62,40 @@ export function MiniGameCmsForm({ initial, lessons, lessonId }: MiniGameCmsFormP
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (isPending) return;
     setErrorMessage(null);
+    setSuccessMessage(null);
     const formData = new FormData(e.currentTarget);
 
     startTransition(async () => {
-      const res = await saveMiniGameCmsAction(formData);
-      if (!res.ok || !res.data) {
-        setErrorMessage(res.error?.message ?? "Failed to save mini-game.");
-        return;
+      try {
+        const res = await saveMiniGameCmsAction(formData);
+        if (!res.ok || !res.data) {
+          setErrorMessage(`${res.error?.message ?? "Could not save the mini-game."} Your edits are still here. Review the form and try again.`);
+          return;
+        }
+        setIsDirty(false);
+        setSuccessMessage("Mini-game saved. Opening the mini-game…");
+        announceSaved("Mini-game saved successfully.");
+        router.push(LEARNING_CONTENT_ROUTES.miniGameDetail(res.data.id));
+        router.refresh();
+      } catch {
+        setErrorMessage("Could not save the mini-game because the connection was interrupted. Your edits are still here; check your connection and try again.");
       }
-      router.push(LEARNING_CONTENT_ROUTES.miniGameDetail(res.data.id));
-      router.refresh();
     });
   }
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-2xl space-y-4">
+    <form {...dirtyForm} onSubmit={handleSubmit} className="content-editor-form max-w-2xl space-y-4">
       {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
       {errorMessage ? (
         <ErrorState title="Save failed" message={errorMessage} />
       ) : null}
+      {successMessage ? <ActionFeedback state="success" message={successMessage} /> : null}
+      {isDirty && !isPending ? <UnsavedChangesNotice /> : null}
+      {isPending && !successMessage ? <ActionFeedback state="pending" message="Saving mini-game… Keep this page open." /> : null}
 
+      <fieldset disabled={isPending || Boolean(successMessage)} className="min-w-0 space-y-4">
       <div className="space-y-1.5">
         <Label htmlFor="title">Challenge Title</Label>
         <Input
@@ -182,7 +203,10 @@ export function MiniGameCmsForm({ initial, lessons, lessonId }: MiniGameCmsFormP
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setMcCount((c) => c + 1)}
+              onClick={() => {
+                setIsDirty(true);
+                setMcCount((c) => c + 1);
+              }}
             >
               Add question
             </Button>
@@ -257,7 +281,10 @@ export function MiniGameCmsForm({ initial, lessons, lessonId }: MiniGameCmsFormP
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setItems([...items, { prompt: "", answer: "" }])}
+              onClick={() => {
+                setIsDirty(true);
+                setItems([...items, { prompt: "", answer: "" }]);
+              }}
             >
               Add item
             </Button>
@@ -316,14 +343,15 @@ export function MiniGameCmsForm({ initial, lessons, lessonId }: MiniGameCmsFormP
         </select>
       </div>
 
-      <div className="flex items-center gap-3 pt-2">
+      <div className="content-editor-actions">
         <Button type="submit" disabled={isPending}>
-          {isPending ? "Saving..." : "Save Mini-Game"}
+          {isPending ? "Saving…" : "Save Mini-Game"}
         </Button>
         <Button asChild variant="outline">
           <Link href={LEARNING_CONTENT_ROUTES.miniGames}>Cancel</Link>
         </Button>
       </div>
+      </fieldset>
     </form>
   );
 }

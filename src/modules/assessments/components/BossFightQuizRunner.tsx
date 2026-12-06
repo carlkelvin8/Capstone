@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
+import { ActionFeedback } from "@/shared/ui/action-feedback";
 import { ErrorState } from "@/shared/ui/error-state";
 import { SfxToggleButton } from "@/game/audio/SfxToggleButton";
 import { buildBossBattlePresentationConfig } from "@/game/adapters/AssessmentBattleAdapter";
@@ -65,57 +66,59 @@ export function BossFightQuizRunner({
   const [finalSummary, setFinalSummary] =
     useState<AssessmentSubmissionSummary | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [pendingMessage, setPendingMessage] = useState("Preparing your assessment…");
   const [latestEvent, setLatestEvent] =
     useState<BossBattleFeedbackEvent | null>(null);
 
   useEffect(() => {
     if (initialSession) return;
     setErrorMessage(null);
+    setPendingMessage("Preparing your assessment…");
 
     startTransition(async () => {
-      const res = await startAssessmentSessionAction({
-        assessmentId,
-        questId,
-      });
-      if (!res.ok || !res.data) {
-        setErrorMessage(
-          res.error?.message ?? "Unable to load assessment session."
-        );
-        return;
+      try {
+        const res = await startAssessmentSessionAction({ assessmentId, questId });
+        if (!res.ok || !res.data) {
+          setErrorMessage(`${res.error?.message ?? "Could not open this assessment."} Check your connection and try again.`);
+          return;
+        }
+        setSession(res.data);
+        setBossBattle(res.data.bossBattle);
+        setQuestionIndex(res.data.currentQuestionIndex);
+      } catch {
+        setErrorMessage("Could not open this assessment because the connection was interrupted. Check your connection and try again.");
       }
-      setSession(res.data);
-      setBossBattle(res.data.bossBattle);
-      setQuestionIndex(res.data.currentQuestionIndex);
     });
   }, [assessmentId, questId, initialSession]);
 
-  function handleRetryAssessment() {
+  function handleRetryAssessment(forceNewAttempt = true) {
+    if (isPending) return;
     setErrorMessage(null);
-    setStepOutcome(null);
-    setPendingFinalSummary(null);
-    setFinalSummary(null);
-    setSelectedOption(null);
+    setPendingMessage("Starting a new attempt…");
 
     startTransition(async () => {
-      const res = await startAssessmentSessionAction({
-        assessmentId,
-        questId,
-        forceNewAttempt: true,
-      });
-      if (!res.ok || !res.data) {
-        setErrorMessage(
-          res.error?.message ?? "Unable to start retry attempt."
-        );
-        return;
+      try {
+        const res = await startAssessmentSessionAction({ assessmentId, questId, forceNewAttempt });
+        if (!res.ok || !res.data) {
+          setErrorMessage(`${res.error?.message ?? "Could not start another attempt."} Review the message and try again.`);
+          return;
+        }
+        setStepOutcome(null);
+        setPendingFinalSummary(null);
+        setFinalSummary(null);
+        setSelectedOption(null);
+        setLatestEvent(null);
+        setSession(res.data);
+        setBossBattle(res.data.bossBattle);
+        setQuestionIndex(res.data.currentQuestionIndex);
+      } catch {
+        setErrorMessage("Could not start another attempt because the connection was interrupted. Check your connection and try again.");
       }
-      setSession(res.data);
-      setBossBattle(res.data.bossBattle);
-      setQuestionIndex(res.data.currentQuestionIndex);
     });
   }
 
   function handleSubmitAnswer() {
-    if (!session) return;
+    if (!session || isPending || stepOutcome || finalSummary) return;
     const activeQuestion = session.questions[questionIndex];
     if (!activeQuestion) return;
 
@@ -125,21 +128,21 @@ export function BossFightQuizRunner({
     }
 
     setErrorMessage(null);
+    setPendingMessage("Checking your answer…");
     startTransition(async () => {
-      const res = await submitBossQuestionAnswerAction({
-        sessionId: session.sessionId,
-        questionId: activeQuestion.id,
-        selectedIndex: selectedOption,
-        questId,
-        worldId,
-      });
+      try {
+        const res = await submitBossQuestionAnswerAction({
+          sessionId: session.sessionId,
+          questionId: activeQuestion.id,
+          selectedIndex: selectedOption,
+          questId,
+          worldId,
+        });
 
-      if (!res.ok || !res.data) {
-        setErrorMessage(
-          res.error?.message ?? "Unable to grade your answer."
-        );
-        return;
-      }
+        if (!res.ok || !res.data) {
+          setErrorMessage(`${res.error?.message ?? "Could not submit your answer."} Your selection is still here. Try again.`);
+          return;
+        }
 
       setBossBattle(res.data.bossBattle);
       setStepOutcome(res.data.outcome);
@@ -162,6 +165,9 @@ export function BossFightQuizRunner({
           });
         }
       }
+      } catch {
+        setErrorMessage("Could not submit your answer because the connection was interrupted. Your selection is still here; check your connection and try again.");
+      }
     });
   }
 
@@ -181,14 +187,12 @@ export function BossFightQuizRunner({
   }
 
   if (errorMessage && !session) {
-    return <ErrorState title="Assessment unavailable" message={errorMessage} />;
+    return <ErrorState title="Assessment unavailable" message={errorMessage} onRetry={() => handleRetryAssessment(false)} />;
   }
 
   if (!session || !bossBattle) {
     return (
-      <p className="py-4 text-sm text-muted-foreground">
-        Preparing boss encounter...
-      </p>
+      <ActionFeedback state="pending" message={pendingMessage} />
     );
   }
 
@@ -208,8 +212,15 @@ export function BossFightQuizRunner({
           finalSummary.passed ? "is-victory" : "is-defeat"
         }`}
       >
+        {errorMessage ? <ErrorState title="Retry could not start" message={errorMessage} /> : null}
+        {isPending ? <ActionFeedback state="pending" message={pendingMessage} /> : null}
         <PhaserBossArena config={arenaConfig} bossHp={bossBattle.bossHp} studentHp={bossBattle.studentHp} latestEvent={latestEvent}/>
         <div className="quest-battle-results__summary rounded-lg border p-4 space-y-2">
+          <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+            {finalSummary.passed
+              ? `Assessment complete. You passed with ${finalSummary.scorePercent} percent.`
+              : `Assessment complete. You scored ${finalSummary.scorePercent} percent. Review your answers and retry if an attempt is available.`}
+          </p>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-semibold">
               {finalSummary.assessmentTitle}
@@ -299,9 +310,9 @@ export function BossFightQuizRunner({
                 className="quest-battle-runner__attack"
                 size="sm"
                 disabled={isPending}
-                onClick={handleRetryAssessment}
+                onClick={() => handleRetryAssessment()}
               >
-                {isPending ? "Starting retry..." : "Retry Assessment"}
+                {isPending ? "Starting retry…" : "Retry Assessment"}
               </Button>
             ) : null}
           </div>
@@ -371,6 +382,7 @@ export function BossFightQuizRunner({
           <ErrorState title="Action notice" message={errorMessage} />
         </div>
       ) : null}
+      {isPending ? <ActionFeedback state="pending" message={pendingMessage} /> : null}
 
       {stepOutcome ? (
         <div
@@ -409,7 +421,7 @@ export function BossFightQuizRunner({
           </div>
         </div>
       ) : (
-        <fieldset className="quest-battle-runner__question space-y-3 rounded-lg border p-4">
+        <fieldset disabled={isPending} aria-busy={isPending} className="quest-battle-runner__question space-y-3 rounded-lg border p-4">
           <legend className="quest-battle-runner__prompt px-1 text-sm font-semibold">
             {activeQuestion.prompt}
           </legend>
@@ -463,7 +475,7 @@ export function BossFightQuizRunner({
               disabled={isPending || selectedOption === null}
               onClick={handleSubmitAnswer}
             >
-              {isPending ? "Casting attack..." : "Unleash attack"}
+              {isPending ? "Checking answer…" : "Submit Answer"}
             </Button>
           </div>
         </fieldset>

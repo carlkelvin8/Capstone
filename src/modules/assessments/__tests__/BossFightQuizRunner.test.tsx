@@ -78,17 +78,58 @@ describe("BossFightQuizRunner UI", () => {
     }});
     render(<BossFightQuizRunner assessmentId={initialSession.assessmentId}
       initialSession={{...initialSession,totalQuestions:1,questions:[question]}}/>);
-    expect(screen.getByRole("button",{name:"Unleash attack"})).toBeDisabled();
+    expect(screen.getByRole("button",{name:"Submit Answer"})).toBeDisabled();
     fireEvent.click(screen.getByRole("radio",{name:"True"}));
-    fireEvent.click(screen.getByRole("button",{name:"Unleash attack"}));
+    fireEvent.click(screen.getByRole("button",{name:"Submit Answer"}));
     await waitFor(()=>expect(screen.getByRole("button",{name:"See Results"})).toBeTruthy());
     fireEvent.click(screen.getByRole("button",{name:"See Results"}));
-    expect(screen.getByTestId("boss-battle-arena")).toBeTruthy();
+    const arena = screen.getByTestId("boss-battle-arena");
+    expect(arena).toBeTruthy();
+    expect(arena.querySelector(".quest-battle-arena__hud")).toHaveClass(
+      "grid-cols-1",
+      "sm:grid-cols-2"
+    );
     expect(screen.getByText(/Academic Score: 100%/)).toBeTruthy();
     expect(screen.getByText(/25 XP Earned/)).toBeTruthy();
-    expect(screen.queryByRole("button",{name:"Unleash attack"})).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("Assessment complete. You passed with 100 percent.");
+    expect(screen.queryByRole("button",{name:"Submit Answer"})).toBeNull();
   });
-  it("renders question progress, options, Unleash attack action, HP bars, and corrective feedback", async () => {
+  it("keeps failed results visible when retry cannot start", async () => {
+    const outcome = { questionId: "q1", prompt: "Question", questionType: "true_false", selectedIndex: 1,
+      selectedText: "False", correct: false, pointsEarned: 0, maxPoints: 1, damageToBoss: 0, damageToStudent: 10 };
+    mockSubmitBossQuestionAnswerAction.mockResolvedValue({ok: true, data: {
+      outcome, bossBattle: initialSession.bossBattle, isSessionComplete: true,
+      finalSummary: {submissionId: "failed-result", assessmentTitle: "Algebra Boss Quiz", passed: false,
+        scorePercent: 0, pointsEarned: 0, totalPoints: 1, passingScore: 70, attemptNumber: 1, maxAttempts: 3,
+        canRetry: true, bossBattle: initialSession.bossBattle, xpAwarded: 0, outcomes: [outcome], showExplanations: true}
+    }});
+    mockStartAssessmentSessionAction.mockRejectedValueOnce(new Error("offline"));
+    render(<BossFightQuizRunner assessmentId={initialSession.assessmentId} initialSession={initialSession}/>);
+    fireEvent.click(screen.getByRole("radio", {name: "False"}));
+    fireEvent.click(screen.getByRole("button", {name: "Submit Answer"}));
+    fireEvent.click(await screen.findByRole("button", {name: "See Results"}));
+    fireEvent.click(screen.getByRole("button", {name: "Retry Assessment"}));
+    await screen.findByRole("alert");
+    expect(screen.getByText(/Academic Score: 0%/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", {name: "Retry Assessment"})).toBeEnabled());
+    expect(screen.queryByRole("button", {name: "Submit Answer"})).toBeNull();
+  });
+
+  it("locks selected options during submission and preserves selection on error", async () => {
+    let fail!: (reason: Error) => void;
+    mockSubmitBossQuestionAnswerAction.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    render(<BossFightQuizRunner assessmentId={initialSession.assessmentId} initialSession={initialSession}/>);
+    const answer = screen.getByRole("radio", {name: "True"});
+    fireEvent.click(answer);
+    fireEvent.click(screen.getByRole("button", {name: "Submit Answer"}));
+    await waitFor(() => expect(answer).toBeDisabled());
+    fail(new Error("offline"));
+    await screen.findByRole("alert");
+    expect(answer).toBeChecked();
+    await waitFor(() => expect(answer).toBeEnabled());
+  });
+
+  it("renders question progress, options, Submit Answer action, HP bars, and corrective feedback", async () => {
     mockSubmitBossQuestionAnswerAction.mockResolvedValue({
       ok: true,
       data: {
@@ -133,7 +174,7 @@ describe("BossFightQuizRunner UI", () => {
     expect(screen.getAllByText("100/100 HP")).toHaveLength(2);
 
     fireEvent.click(screen.getByLabelText("True"));
-    fireEvent.click(screen.getByRole("button", { name: "Unleash attack" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit Answer" }));
 
     await waitFor(() => {
       expect(screen.getByText(/Direct Hit! -50 Boss HP/i)).toBeTruthy();

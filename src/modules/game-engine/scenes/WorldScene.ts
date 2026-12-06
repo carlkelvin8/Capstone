@@ -80,7 +80,7 @@ export class WorldScene extends Phaser.Scene {
 
   private unsubscribers: Array<() => void> = [];
   private isPaused = false;
-  private lastSaveAt = 0;
+  private lastCheckpointSampleAt = 0;
 
   constructor(
     private readonly payload: AuthorizedGameWorldPayload,
@@ -119,7 +119,13 @@ export class WorldScene extends Phaser.Scene {
       tilemapSystem.worldHeightPx
     );
 
-    this.stateManager = new GameStateManager(this.payload.worldId);
+    const stateManager = new GameStateManager(this.payload.worldId, this.payload.playerId, {
+      playerX: entities.spawn.x,
+      playerY: entities.spawn.y,
+      activeQuestId: this.payload.quests[0]?.id ?? null,
+    });
+    this.stateManager = stateManager;
+    this.lastCheckpointSampleAt = 0;
 
     this.interactionSystem = new InteractionSystem(this.bus);
     this.dialogueSystem = new DialogueSystem(
@@ -241,11 +247,7 @@ export class WorldScene extends Phaser.Scene {
         onComplete: () => ring.destroy(),
       });
 
-      void this.stateManager?.save({
-        playerX: entities.spawn.x,
-        playerY: entities.spawn.y,
-        activeQuestId: this.payload.quests[0]?.id ?? null,
-      });
+      this.flushPlayerState();
     };
 
     this.unsubscribers.push(
@@ -295,13 +297,25 @@ export class WorldScene extends Phaser.Scene {
     }
 
     // Restore saved position if available (clamped safely away from boss overlap)
-    void this.stateManager.load().then((saved) => {
-      if (saved && this.playerController && this.scene.isActive("WorldScene")) {
+    void stateManager.load().then((saved) => {
+      if (saved && this.stateManager === stateManager && this.playerController
+        && this.scene.isActive("WorldScene") && Math.abs(this.playerController.sprite.x - entities.spawn.x) < 4) {
         const safeX = Math.min(saved.playerX, 620);
         this.playerController.sprite.setPosition(safeX, saved.playerY);
+        stateManager.useBaseline({ ...saved, playerX: safeX, activeQuestId: this.payload.quests[0]?.id ?? null });
       }
     });
 
+    const onHidden = () => {
+      if (document.visibilityState === "hidden") this.flushPlayerState();
+    };
+    const onPageHide = () => this.flushPlayerState();
+    document.addEventListener("visibilitychange", onHidden);
+    window.addEventListener("pagehide", onPageHide);
+    this.unsubscribers.push(
+      () => document.removeEventListener("visibilitychange", onHidden),
+      () => window.removeEventListener("pagehide", onPageHide),
+    );
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
     this.events.once(Phaser.Scenes.Events.DESTROY, () => this.cleanup());
 
@@ -354,9 +368,9 @@ export class WorldScene extends Phaser.Scene {
       }
     }
 
-    if (time - this.lastSaveAt > 4000) {
-      this.lastSaveAt = time;
-      void this.stateManager?.save({
+    if (time - this.lastCheckpointSampleAt >= 1_000) {
+      this.lastCheckpointSampleAt = time;
+      this.stateManager?.checkpoint({
         playerX: x,
         playerY: y,
         activeQuestId: this.payload.quests[0]?.id ?? null,
@@ -1247,13 +1261,7 @@ export class WorldScene extends Phaser.Scene {
     this.isPaused = paused;
     if (paused) {
       this.physics.pause();
-      if (this.playerController) {
-        void this.stateManager?.save({
-          playerX: this.playerController.sprite.x,
-          playerY: this.playerController.sprite.y,
-          activeQuestId: this.payload.quests[0]?.id ?? null,
-        });
-      }
+      this.flushPlayerState();
     } else if (!this.questionFrozen) {
       this.physics.resume();
     }
@@ -1324,7 +1332,19 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  private flushPlayerState(): void {
+    const sprite = this.playerController?.sprite;
+    if (!sprite) return;
+    void this.stateManager?.flush({
+      playerX: sprite.x,
+      playerY: sprite.y,
+      activeQuestId: this.payload.quests[0]?.id ?? null,
+    });
+  }
+
   private cleanup(): void {
+    this.flushPlayerState();
+    this.stateManager = undefined;
     questSfx.stopPressureLoop();
     for (const unsub of this.unsubscribers) {
       unsub();

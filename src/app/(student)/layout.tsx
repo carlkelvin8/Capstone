@@ -7,6 +7,7 @@ import "@/shared/ui/rpg.css";
 
 const STUDENT_NAV: NavItem[] = [
   { href: STUDENT_ROUTES.home, label: "Home" },
+  { href: STUDENT_ROUTES.attendance, label: "Attendance" },
   { href: "/student/modules", label: "Modules" },
   { href: STUDENT_ROUTES.worlds, label: "Play" },
   { href: "/student/characters", label: "Hero" },

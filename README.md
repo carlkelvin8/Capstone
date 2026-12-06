@@ -54,3 +54,27 @@ The script updates only the three `@questlearn.local` demo identities, confirms 
 - [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md)
 - [SECURITY.md](./SECURITY.md)
 - [TESTING.md](./TESTING.md)
+
+## Authentication rate limiting
+
+Local development uses an in-memory limiter. For multiple server instances, configure
+`AUTH_RATE_LIMIT_REDIS_URL` (HTTPS Redis REST endpoint) and
+`AUTH_RATE_LIMIT_REDIS_TOKEN`, then set `AUTH_RATE_LIMIT_REQUIRE_SHARED=true`.
+The shared limiter uses an atomic Redis script and hashed identifiers; unavailable or
+incomplete shared configuration blocks the auth action instead of bypassing the limit.
+No Redis service is provisioned by the application.
+
+## Attendance CSV exports
+
+The teacher attendance report uses database keyset pagination and database-computed
+summary counts. In Supabase deployments, CSV exports are queued and written to a
+private `attendance-exports` bucket in 500-row chunks. Configure `CRON_SECRET` in
+Vercel so the scheduled `/api/cron/attendance-exports` worker can process jobs;
+Vercel Cron invokes production deployments, and a schedule every minute requires a
+plan that supports per-minute cron precision. Export files expire after 24 hours.
+SQLite development mode generates the same CSV directly for local data.
+
+Unsaved editor navigation uses the browser Navigation API to cancel history traversal
+before the URL changes when supported. Internal links, explicit sign-out, and browser
+reload/close also have guards. Browsers without the Navigation API cannot cancel same-document
+history traversal with this guard; validate that flow in each supported browser.

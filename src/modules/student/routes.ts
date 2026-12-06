@@ -1,5 +1,6 @@
 export const STUDENT_ROUTES = {
   home: "/student/home",
+  attendance: "/student/attendance",
   worlds: "/student/worlds",
   skyRun: "/student/sky-run",
   openWorld: "/student/open-world",

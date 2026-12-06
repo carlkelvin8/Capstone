@@ -47,6 +47,7 @@ export function TeacherClassesTable({
             <TableHead>Grade Level</TableHead>
             <TableHead>Join Code</TableHead>
             <TableHead>Status</TableHead>
+            <TableHead><span className="sr-only">Actions</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -71,6 +72,11 @@ export function TeacherClassesTable({
                 <Badge variant={cls.is_archived ? "outline" : "secondary"}>
                   {cls.is_archived ? "Archived" : "Active"}
                 </Badge>
+              </TableCell>
+              <TableCell className="text-right">
+                <Button asChild size="sm" variant="outline">
+                  <Link href={CLASSROOM_ROUTES.attendance(cls.id)}>Take attendance</Link>
+                </Button>
               </TableCell>
             </TableRow>
           ))}

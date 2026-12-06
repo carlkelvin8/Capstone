@@ -12,11 +12,12 @@ import {
   fetchAuthorizedStudentWorlds,
   fetchStudentAchievementsList,
   fetchStudentAssessmentHistory,
+  countStudentAssessmentHistory,
+  type StudentAssessmentHistoryPage,
   fetchStudentEnrollmentContext,
   fetchStudentWorldRaw,
   fetchStudentXpAndRecentProgress,
   fetchWorldUnitsAndQuests,
-  type StudentAssessmentHistoryItem,
   type StudentBadgeAchievementItem,
   type StudentRecentProgressItem,
   type StudentWorldQuestItem,
@@ -156,11 +157,11 @@ export async function getStudentProgressOverview(
     };
   }
 
-  const [xpData, worlds, assessments, achievements, thresholds] =
+  const [xpData, worlds, assessmentsCount, achievements, thresholds] =
     await Promise.all([
       fetchStudentXpAndRecentProgress(studentId),
       fetchAuthorizedStudentWorlds(studentId),
-      fetchStudentAssessmentHistory(studentId),
+      countStudentAssessmentHistory(studentId),
       fetchStudentAchievementsList(studentId),
       getConfiguredLevelThresholds(),
     ]);
@@ -170,18 +171,22 @@ export async function getStudentProgressOverview(
     ...computeLevelFromXp(xpData.totalXp, thresholds),
     worlds,
     recentProgress: xpData.recentProgress,
-    assessmentsCount: assessments.length,
+    assessmentsCount,
     achievementsCount: achievements.length,
   };
 }
 
 export async function getStudentAssessmentHistoryList(
   studentId: string,
-  role: UserRole | null
-): Promise<StudentAssessmentHistoryItem[]> {
+  role: UserRole | null,
+  rawCursor?: unknown
+): Promise<StudentAssessmentHistoryPage> {
   assertStudentAccess(role);
-  if (!isSupabaseConfigured()) return [];
-  return fetchStudentAssessmentHistory(studentId);
+  if (!isSupabaseConfigured()) return { rows: [], totalCount: 0, nextCursor: null };
+  if (rawCursor !== undefined && (typeof rawCursor !== "string" || rawCursor.length > 256)) {
+    throw new AppError("VALIDATION_ERROR", "The assessment history cursor is invalid. Restart from the first page.");
+  }
+  return fetchStudentAssessmentHistory(studentId, rawCursor);
 }
 
 export async function getStudentAchievementsPageData(

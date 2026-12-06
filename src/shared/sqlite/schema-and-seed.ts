@@ -63,6 +63,86 @@ export function getSqliteDb(): DatabaseSync {
     CREATE INDEX IF NOT EXISTS question_bank_author_filter ON question_bank(author_id, subject_id, difficulty);
     CREATE TABLE IF NOT EXISTS practice_sessions (id TEXT PRIMARY KEY, student_id TEXT NOT NULL REFERENCES profiles(id), mini_game_id TEXT NOT NULL REFERENCES mini_games(id), config_json TEXT NOT NULL, created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS quiz_blueprints (id TEXT PRIMARY KEY, assessment_id TEXT NOT NULL UNIQUE REFERENCES assessments(id), author_id TEXT NOT NULL REFERENCES profiles(id), question_ids TEXT NOT NULL, question_count INTEGER NOT NULL, created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS attendance_records (
+      id TEXT PRIMARY KEY,
+      classroom_id TEXT NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE,
+      student_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      attendance_date TEXT NOT NULL,
+      status TEXT NOT NULL CHECK(status IN ('present', 'late', 'absent', 'excused')),
+      note TEXT NOT NULL DEFAULT '' CHECK(length(note) <= 300),
+      marked_by TEXT NOT NULL REFERENCES profiles(id) ON DELETE RESTRICT,
+      correction_reason TEXT CHECK(correction_reason IS NULL OR length(correction_reason) <= 300),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE(classroom_id, student_id, attendance_date)
+    );
+    CREATE INDEX IF NOT EXISTS attendance_class_date_idx
+      ON attendance_records(classroom_id, attendance_date, student_id);
+    CREATE INDEX IF NOT EXISTS attendance_student_date_idx
+      ON attendance_records(student_id, attendance_date DESC);
+  `);
+
+  const attendanceColumns = db
+    .prepare("PRAGMA table_info(attendance_records)")
+    .all() as Array<{ name: string }>;
+  if (!attendanceColumns.some((column) => column.name === "correction_reason")) {
+    db.exec("ALTER TABLE attendance_records ADD COLUMN correction_reason TEXT");
+  }
+  const historyColumns = db
+    .prepare("PRAGMA table_info(attendance_record_history)")
+    .all() as Array<{ name: string }>;
+  if (historyColumns.length > 0 && !historyColumns.some((column) => column.name === "changed_by_name")) {
+    db.exec("ALTER TABLE attendance_record_history ADD COLUMN changed_by_name TEXT NOT NULL DEFAULT 'Teacher'");
+  }
+  if (historyColumns.length > 0 && !historyColumns.some((column) => column.name === "attendance_date")) {
+    db.exec("ALTER TABLE attendance_record_history ADD COLUMN attendance_date TEXT");
+    db.exec(`UPDATE attendance_record_history
+      SET attendance_date = (SELECT attendance_date FROM attendance_records
+        WHERE attendance_records.id = attendance_record_history.attendance_record_id)
+      WHERE attendance_date IS NULL`);
+  }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS attendance_record_history (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      attendance_record_id TEXT NOT NULL REFERENCES attendance_records(id) ON DELETE CASCADE,
+      classroom_id TEXT NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE,
+      attendance_date TEXT NOT NULL,
+      student_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      from_status TEXT NOT NULL CHECK(from_status IN ('present', 'late', 'absent', 'excused')),
+      to_status TEXT NOT NULL CHECK(to_status IN ('present', 'late', 'absent', 'excused')),
+      from_note TEXT NOT NULL DEFAULT '',
+      to_note TEXT NOT NULL DEFAULT '',
+      correction_reason TEXT NOT NULL CHECK(length(correction_reason) BETWEEN 5 AND 300),
+      changed_by TEXT NOT NULL REFERENCES profiles(id) ON DELETE RESTRICT,
+      changed_by_name TEXT NOT NULL,
+      changed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );
+    CREATE INDEX IF NOT EXISTS attendance_history_record_date_idx
+      ON attendance_record_history(attendance_record_id, changed_at DESC);
+    CREATE INDEX IF NOT EXISTS attendance_history_class_date_idx
+      ON attendance_record_history(classroom_id, attendance_date, changed_at DESC);
+    DROP TRIGGER IF EXISTS attendance_record_history_on_correction;
+    CREATE TRIGGER attendance_record_history_on_correction
+    AFTER UPDATE OF status, note ON attendance_records
+    WHEN OLD.status IS NOT NEW.status OR OLD.note IS NOT NEW.note
+    BEGIN
+      SELECT CASE
+        WHEN NEW.correction_reason IS NULL
+          OR length(trim(NEW.correction_reason)) < 5
+          OR length(trim(NEW.correction_reason)) > 300
+          THEN RAISE(ABORT, 'A correction reason of at least 5 characters is required.')
+      END;
+      INSERT INTO attendance_record_history (
+        attendance_record_id, classroom_id, attendance_date, student_id,
+        from_status, to_status, from_note, to_note,
+        correction_reason, changed_by, changed_by_name
+      ) VALUES (
+        OLD.id, OLD.classroom_id, OLD.attendance_date, OLD.student_id,
+        OLD.status, NEW.status, OLD.note, NEW.note,
+        trim(NEW.correction_reason), NEW.marked_by,
+        COALESCE((SELECT full_name FROM profiles WHERE id = NEW.marked_by), 'Teacher')
+      );
+    END;
   `);
   seedLocalDevelopmentData(db);
   seedAdditionalWorldQuests(db);
@@ -158,6 +238,24 @@ function initializeSqliteSchema(db: DatabaseSync): void {
       enrolled_at TEXT NOT NULL,
       UNIQUE(classroom_id, student_id)
     );
+
+    CREATE TABLE IF NOT EXISTS attendance_records (
+      id TEXT PRIMARY KEY,
+      classroom_id TEXT NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE,
+      student_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      attendance_date TEXT NOT NULL,
+      status TEXT NOT NULL CHECK(status IN ('present', 'late', 'absent', 'excused')),
+      note TEXT NOT NULL DEFAULT '' CHECK(length(note) <= 300),
+      marked_by TEXT NOT NULL REFERENCES profiles(id) ON DELETE RESTRICT,
+      correction_reason TEXT CHECK(correction_reason IS NULL OR length(correction_reason) <= 300),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE(classroom_id, student_id, attendance_date)
+    );
+    CREATE INDEX IF NOT EXISTS attendance_class_date_idx
+      ON attendance_records(classroom_id, attendance_date, student_id);
+    CREATE INDEX IF NOT EXISTS attendance_student_date_idx
+      ON attendance_records(student_id, attendance_date DESC);
 
     CREATE TABLE IF NOT EXISTS game_maps (
       id TEXT PRIMARY KEY,

@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { announceSaved } from "@/shared/ui/save-confirmation";
+import { useFormDirty } from "@/shared/ui/use-form-dirty";
 import { Button } from "@/shared/ui/button";
+import { ActionFeedback, UnsavedChangesNotice } from "@/shared/ui/action-feedback";
 import { ErrorState } from "@/shared/ui/error-state";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
@@ -11,6 +14,7 @@ import { saveLessonCmsAction } from "../actions";
 import { MEDIA_ACCEPT } from "../media-validation";
 import type { LessonCmsRecord } from "../db";
 import { LEARNING_CONTENT_ROUTES } from "../routes";
+import { useUnsavedChangesGuard } from "@/shared/ui/use-unsaved-changes-guard";
 
 interface LessonFormProps {
   initial?: LessonCmsRecord;
@@ -22,6 +26,10 @@ export function LessonForm({ initial, units, moduleId }: LessonFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [isDirty, setIsDirty] = useState(false);
+  const dirtyForm = useFormDirty(setIsDirty);
+  useUnsavedChangesGuard(isDirty || isPending, isPending ? "Your save is finishing. Leave this page?" : undefined);
   const [imageUrl] = useState(initial?.image_url ?? "");
   const [uploading, setUploading] = useState(false);
   const [attachments, setAttachments] = useState<string[]>((initial?.resource_urls ?? []).filter(url => url.startsWith("/api/learning-assets/")));
@@ -30,6 +38,8 @@ export function LessonForm({ initial, units, moduleId }: LessonFormProps) {
     const files = Array.from(e.target.files ?? []);
     if (!files.length) return;
     setErrorMessage(null);
+    setIsDirty(true);
+    setSuccessMessage(null);
     setUploading(true);
     try {
       if (attachments.length + files.length > 30) throw new Error("Attach at most 30 files per lesson.");
@@ -42,7 +52,7 @@ export function LessonForm({ initial, units, moduleId }: LessonFormProps) {
         setAttachments(current => [...current, result.url]);
       }
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "File upload failed.");
+        setErrorMessage(`${error instanceof Error ? error.message : "File upload failed."} Check the file and try again.`);
     } finally {
       setUploading(false);
       e.target.value = "";
@@ -51,29 +61,42 @@ export function LessonForm({ initial, units, moduleId }: LessonFormProps) {
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (isPending) return;
     setErrorMessage(null);
+    setSuccessMessage(null);
     const formData = new FormData(e.currentTarget);
 
     startTransition(async () => {
-      const res = await saveLessonCmsAction(formData);
-      if (!res.ok || !res.data) {
-        setErrorMessage(res.error?.message ?? "Failed to save lesson.");
-        return;
+      try {
+        const res = await saveLessonCmsAction(formData);
+        if (!res.ok || !res.data) {
+          setErrorMessage(`${res.error?.message ?? "Could not save the lesson."} Your edits are still here. Review the form and try again.`);
+          return;
+        }
+        setIsDirty(false);
+        setSuccessMessage("Lesson saved. Opening the lesson…");
+        announceSaved("Lesson saved successfully.");
+        router.push(LEARNING_CONTENT_ROUTES.lessonDetail(res.data.id));
+        router.refresh();
+      } catch {
+        setErrorMessage("Could not save the lesson because the connection was interrupted. Your edits are still here; check your connection and try again.");
       }
-      router.push(LEARNING_CONTENT_ROUTES.lessonDetail(res.data.id));
-      router.refresh();
     });
   }
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-xl space-y-4">
+    <form {...dirtyForm} onSubmit={handleSubmit} className="content-editor-form max-w-xl space-y-4">
       {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
       <input type="hidden" name="imageUrl" value={imageUrl} />
       {attachments.map(url => <input key={url} type="hidden" name="attachmentUrls" value={url} />)}
       {errorMessage ? (
         <ErrorState title="Save failed" message={errorMessage} />
       ) : null}
+      {successMessage ? <ActionFeedback state="success" message={successMessage} /> : null}
+      {isDirty && !isPending && !uploading ? <UnsavedChangesNotice /> : null}
+      {isPending && !successMessage ? <ActionFeedback state="pending" message="Saving lesson… Keep this page open." /> : null}
 
+      <fieldset disabled={isPending || Boolean(successMessage)} className="min-w-0 space-y-4">
       <div className="space-y-1.5">
         <Label htmlFor="moduleId">Subject Module</Label>
         <select
@@ -102,7 +125,7 @@ export function LessonForm({ initial, units, moduleId }: LessonFormProps) {
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="orderIndex">Lesson Order</Label>
           <Input
@@ -169,7 +192,7 @@ export function LessonForm({ initial, units, moduleId }: LessonFormProps) {
         <ul className="space-y-2 text-sm">
           {attachments.map(url => <li key={url} className="flex items-center justify-between gap-3 rounded border p-2">
             <a href={url} target="_blank" rel="noopener noreferrer" className="truncate underline">{url.split("/").pop()?.slice(37)}</a>
-            <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => setAttachments(current => current.filter(item => item !== url))}>Remove</Button>
+            <Button type="button" variant="outline" size="sm" disabled={uploading || isPending} onClick={() => { setIsDirty(true); setAttachments(current => current.filter(item => item !== url)); }}>Remove</Button>
           </li>)}
         </ul>
         {imageUrl ? (
@@ -207,14 +230,15 @@ export function LessonForm({ initial, units, moduleId }: LessonFormProps) {
         </select>
       </div>
 
-      <div className="flex items-center gap-3 pt-2">
+      <div className="content-editor-actions">
         <Button type="submit" disabled={isPending || uploading}>
-          {isPending ? "Saving..." : "Save Lesson"}
+          {isPending ? "Saving…" : "Save Lesson"}
         </Button>
         <Button asChild variant="outline">
           <Link href={LEARNING_CONTENT_ROUTES.lessons}>Cancel</Link>
         </Button>
       </div>
+      </fieldset>
     </form>
   );
 }

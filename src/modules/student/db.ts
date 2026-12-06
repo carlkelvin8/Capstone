@@ -1,6 +1,7 @@
 import { AppError } from "@/shared/errors/app-error";
 import { createSupabaseServerClient } from "@/shared/supabase/server";
 import type { QuestProgressStatus } from "@/shared/supabase/types";
+import { decodeKeysetCursor, encodeKeysetCursor } from "@/shared/utils/keyset-cursor";
 
 export interface StudentWorldSummary {
   id: string;
@@ -56,6 +57,12 @@ export interface StudentAssessmentHistoryItem {
   scorePercent: number;
   passed: boolean;
   submittedAt: string;
+}
+
+export interface StudentAssessmentHistoryPage {
+  rows: StudentAssessmentHistoryItem[];
+  totalCount: number;
+  nextCursor: string | null;
 }
 
 export interface StudentBadgeAchievementItem {
@@ -141,9 +148,9 @@ export async function fetchAuthorizedStudentWorlds(
   studentId: string
 ): Promise<StudentWorldSummary[]> {
   const supabase = await createSupabaseServerClient();
-  const context = await fetchStudentEnrollmentContext(studentId);
 
-  const [worldsRes, unitsRes, questsRes, progressRes] = await Promise.all([
+  const [context, worldsRes, unitsRes, questsRes, progressRes] = await Promise.all([
+    fetchStudentEnrollmentContext(studentId),
     supabase
       .from("game_maps")
       .select(
@@ -407,31 +414,69 @@ export async function fetchStudentXpAndRecentProgress(studentId: string) {
 }
 
 export async function fetchStudentAssessmentHistory(
-  studentId: string
-): Promise<StudentAssessmentHistoryItem[]> {
+  studentId: string,
+  rawCursor?: string,
+  pageSize = 30,
+): Promise<StudentAssessmentHistoryPage> {
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
+  const limit = Math.min(Math.max(1, Math.floor(pageSize)), 100);
+  const cursor = decodeKeysetCursor(rawCursor);
+  if (cursor && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(cursor.sortValue)) {
+    throw new AppError("VALIDATION_ERROR", "The assessment history cursor is invalid. Restart from the first page.");
+  }
+  if (cursor && !Number.isFinite(Date.parse(cursor.sortValue))) {
+    throw new AppError("VALIDATION_ERROR", "The assessment history cursor is invalid. Restart from the first page.");
+  }
+  const countQuery = supabase.from("assessment_submissions")
+    .select("id", { count: "exact", head: true })
+    .eq("student_id", studentId);
+  const pageQuery = supabase
     .from("assessment_submissions")
     .select(
       "id, assessment_id, attempt_number, assessment_version, assessment_title_snapshot, score_percent, passed, submitted_at, assessment:assessments(title)"
     )
-    .eq("student_id", studentId)
-    .order("submitted_at", { ascending: false });
+    .eq("student_id", studentId);
+  const [countResult, pageResult] = await Promise.all([
+    countQuery,
+    (async () => {
+      const query = pageQuery;
+      if (cursor) {
+        const sameTimestamp = await query.eq("submitted_at", cursor.sortValue)
+          .lt("id", cursor.id)
+          .order("id", { ascending: false })
+          .limit(limit + 1);
+        if (sameTimestamp.error) return sameTimestamp;
+        const sameRows = sameTimestamp.data ?? [];
+        if (sameRows.length > limit) return sameTimestamp;
+        const olderQuery = supabase.from("assessment_submissions")
+          .select("id, assessment_id, attempt_number, assessment_version, assessment_title_snapshot, score_percent, passed, submitted_at, assessment:assessments(title)")
+          .eq("student_id", studentId)
+          .lt("submitted_at", cursor.sortValue)
+          .order("submitted_at", { ascending: false })
+          .order("id", { ascending: false })
+          .limit(limit + 1 - sameRows.length);
+        const older = await olderQuery;
+        return { ...older, data: [...sameRows, ...(older.data ?? [])] };
+      }
+      return query.order("submitted_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(limit + 1);
+    })(),
+  ]);
 
-  if (error) {
-    throw new AppError(
-      "DATABASE_ERROR",
-      "Failed to load assessment history."
-    );
+  if (countResult.error || pageResult.error) {
+    throw new AppError("DATABASE_ERROR", "Failed to load assessment history.");
   }
 
-  return (data ?? []).map((row) => {
+  const fetchedRows = pageResult.data ?? [];
+  const hasMore = fetchedRows.length > limit;
+  const pageRows = fetchedRows.slice(0, limit);
+  const rows = pageRows.map((row) => {
     const a = row.assessment as unknown as { title?: string } | null;
     return {
       id: row.id,
       assessmentId: row.assessment_id,
-      assessmentTitle:
-        row.assessment_title_snapshot ?? a?.title ?? "Assessment",
+      assessmentTitle: row.assessment_title_snapshot ?? a?.title ?? "Assessment",
       attemptNumber: row.attempt_number ?? 1,
       assessmentVersion: row.assessment_version ?? 1,
       scorePercent: row.score_percent,
@@ -439,6 +484,24 @@ export async function fetchStudentAssessmentHistory(
       submittedAt: row.submitted_at,
     };
   });
+  const last = pageRows.at(-1);
+  return {
+    rows,
+    totalCount: countResult.count ?? 0,
+    nextCursor: hasMore && last
+      ? encodeKeysetCursor({ sortValue: last.submitted_at, id: last.id })
+      : null,
+  };
+}
+
+export async function countStudentAssessmentHistory(studentId: string): Promise<number> {
+  const supabase = await createSupabaseServerClient();
+  const { count, error } = await supabase
+    .from("assessment_submissions")
+    .select("id", { count: "exact", head: true })
+    .eq("student_id", studentId);
+  if (error) throw new AppError("DATABASE_ERROR", "Failed to count assessment history.");
+  return count ?? 0;
 }
 
 export async function fetchStudentAchievementsList(

@@ -29,6 +29,8 @@ const VALID_TABLES = new Set([
   "classrooms",
   "classroom_enrollments",
   "classroom_assignments",
+  "attendance_records",
+  "attendance_record_history",
   "learning_modules",
   "lessons",
   "content_versions",
@@ -104,6 +106,17 @@ const FOREIGN_KEY_MAP: Record<
     learning_module: { table: "learning_modules", fkCol: "module_id" },
     quest: { table: "quests", fkCol: "quest_id" },
     assessment: { table: "assessments", fkCol: "assessment_id" },
+  },
+  attendance_records: {
+    classroom: { table: "classrooms", fkCol: "classroom_id" },
+    student: { table: "profiles", fkCol: "student_id" },
+    marker: { table: "profiles", fkCol: "marked_by" },
+  },
+  attendance_record_history: {
+    attendance_record: { table: "attendance_records", fkCol: "attendance_record_id" },
+    classroom: { table: "classrooms", fkCol: "classroom_id" },
+    student: { table: "profiles", fkCol: "student_id" },
+    changer: { table: "profiles", fkCol: "changed_by" },
   },
   game_maps: {
     subject: { table: "subjects", fkCol: "subject_id" },
@@ -282,7 +295,7 @@ function enrichWithRelations(
 }
 
 type WhereFilter =
-  | { type: "compare"; col: string; val: unknown; op: ">=" | "<" }
+  | { type: "compare"; col: string; val: unknown; op: ">=" | "<=" | "<" }
   | { type: "eq"; col: string; val: unknown }
   | { type: "in"; col: string; vals: unknown[] }
   | { type: "ilike"; col: string; pattern: string }
@@ -368,6 +381,11 @@ class SqliteQueryBuilder {
 
   lt(col: string, val: unknown): this {
     this.filters.push({type: "compare", col, val, op: "<"});
+    return this;
+  }
+
+  lte(col: string, val: unknown): this {
+    this.filters.push({ type: "compare", col, val, op: "<=" });
     return this;
   }
 
@@ -584,7 +602,12 @@ class SqliteQueryBuilder {
             const conflictCols = this.upsertConflictCol
               .split(",")
               .map((c) => assertSafeIdent(c.trim()));
-            const updateCols = safeCols.filter((c) => !conflictCols.includes(c));
+            // PostgreSQL keeps defaulted IDs and creation timestamps from an
+            // inserted candidate out of an ON CONFLICT update. Mirror that
+            // behavior so a repeated upsert never replaces a record identity.
+            const updateCols = safeCols.filter(
+              (c) => !conflictCols.includes(c) && c !== "id" && c !== "created_at"
+            );
             const updateSql =
               updateCols.length > 0
                 ? `DO UPDATE SET ${updateCols.map((c) => `${c} = excluded.${c}`).join(", ")}`
@@ -716,6 +739,183 @@ function executeLocalRpc(
 ): QueryResult {
   const db = getSqliteDb();
   const now = new Date().toISOString();
+
+  if (fnName === "get_attendance_report_summary") {
+    const classroomIds = Array.isArray(args.p_classroom_ids)
+      ? args.p_classroom_ids.map(String)
+      : [];
+    if (classroomIds.length === 0) {
+      return { data: [{ record_count: 0, present_count: 0, late_count: 0, absent_count: 0, excused_count: 0 }], error: null };
+    }
+    try {
+      const marks = classroomIds.map(() => "?").join(", ");
+      const row = db.prepare(`
+        SELECT COUNT(*) AS record_count,
+          SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present_count,
+          SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late_count,
+          SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent_count,
+          SUM(CASE WHEN status = 'excused' THEN 1 ELSE 0 END) AS excused_count
+        FROM attendance_records
+        WHERE classroom_id IN (${marks}) AND attendance_date BETWEEN ? AND ?
+      `).get(...classroomIds, String(args.p_from_date ?? ""), String(args.p_to_date ?? ""));
+      return { data: [row], error: null };
+    } catch (err) {
+      return { data: null, error: { message: err instanceof Error ? err.message : "Attendance summary query failed." } };
+    }
+  }
+
+  if (fnName === "get_student_attendance_summary") {
+    try {
+      const row = db.prepare(`
+        SELECT COUNT(*) AS record_count,
+          SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present_count,
+          SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late_count,
+          SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent_count,
+          SUM(CASE WHEN status = 'excused' THEN 1 ELSE 0 END) AS excused_count
+        FROM attendance_records WHERE student_id = ?
+      `).get(String(args.p_student_id ?? ""));
+      return { data: [row], error: null };
+    } catch (err) {
+      return { data: null, error: { message: err instanceof Error ? err.message : "Attendance summary query failed." } };
+    }
+  }
+
+  if (fnName === "get_attendance_correction_summary") {
+    const recordIds = Array.isArray(args.p_record_ids) ? args.p_record_ids.map(String) : [];
+    if (recordIds.length === 0) return { data: [], error: null };
+    try {
+      const marks = recordIds.map(() => "?").join(", ");
+      const rows = db.prepare(`
+        WITH counts AS (
+          SELECT attendance_record_id, COUNT(*) AS correction_count
+          FROM attendance_record_history
+          WHERE attendance_record_id IN (${marks})
+          GROUP BY attendance_record_id
+        )
+        SELECT counts.attendance_record_id, counts.correction_count,
+          history.id, history.classroom_id, history.student_id, history.attendance_date,
+          history.from_status, history.to_status, history.from_note, history.to_note,
+          history.correction_reason, history.changed_by, history.changed_by_name, history.changed_at
+        FROM counts
+        JOIN attendance_record_history history
+          ON history.attendance_record_id = counts.attendance_record_id
+          AND history.id = (
+            SELECT latest.id FROM attendance_record_history latest
+            WHERE latest.attendance_record_id = counts.attendance_record_id
+            ORDER BY latest.changed_at DESC, latest.id ASC LIMIT 1
+          )
+      `).all(...recordIds);
+      return { data: rows, error: null };
+    } catch (err) {
+      return { data: null, error: { message: err instanceof Error ? err.message : "Attendance correction summary query failed." } };
+    }
+  }
+
+  if (fnName === "get_curriculum_analytics") {
+    try {
+      const cutoff = new Date(Date.now() - 7 * 86_400_000).toISOString();
+      const rows = db.prepare(`
+        WITH scope_entities AS (
+          SELECT 'subject' AS category, id, name AS title FROM subjects
+          UNION ALL
+          SELECT 'unit', id, title FROM learning_modules
+          UNION ALL
+          SELECT 'boss', id, title || ' — ' || COALESCE(boss_name, 'Boss assessment') FROM assessments
+        ),
+        scope_assessments AS (
+          SELECT DISTINCT 'subject' AS category, s.id AS scope_id, q.assessment_id
+          FROM subjects s
+          JOIN learning_modules m ON m.subject_id = s.id
+          JOIN quests q ON q.learning_module_id = m.id
+          WHERE q.assessment_id IS NOT NULL
+          UNION
+          SELECT DISTINCT 'subject', s.id, q.assessment_id
+          FROM subjects s
+          JOIN game_maps gm ON gm.subject_id = s.id
+          JOIN quests q ON q.game_map_id = gm.id
+          WHERE q.assessment_id IS NOT NULL
+          UNION
+          SELECT DISTINCT 'subject', bc.subject_id, a.id
+          FROM boss_characters bc
+          JOIN assessments a ON a.boss_character_id = bc.id
+          WHERE bc.subject_id IS NOT NULL
+          UNION
+          SELECT DISTINCT 'unit', m.id, q.assessment_id
+          FROM learning_modules m
+          JOIN quests q ON q.learning_module_id = m.id
+          WHERE q.assessment_id IS NOT NULL
+          UNION
+          SELECT 'boss', a.id, a.id FROM assessments a
+        ),
+        attempt_metrics AS (
+          SELECT sa.category, sa.scope_id, COUNT(*) AS attempts,
+            SUM(CASE WHEN sub.passed = 0 THEN 1 ELSE 0 END) AS failed
+          FROM scope_assessments sa
+          JOIN assessment_submissions sub ON sub.assessment_id = sa.assessment_id
+          GROUP BY sa.category, sa.scope_id
+        ),
+        session_metrics AS (
+          SELECT sa.category, sa.scope_id,
+            SUM(CASE WHEN sess.status = 'abandoned'
+              OR (sess.status = 'in_progress' AND sess.started_at <= ?) THEN 1 ELSE 0 END) AS dropoff
+          FROM scope_assessments sa
+          JOIN assessment_sessions sess ON sess.assessment_id = sa.assessment_id
+          GROUP BY sa.category, sa.scope_id
+        ),
+        learners AS (
+          SELECT DISTINCT sa.category, sa.scope_id, sub.student_id
+          FROM scope_assessments sa
+          JOIN assessment_submissions sub ON sub.assessment_id = sa.assessment_id
+          UNION
+          SELECT DISTINCT sa.category, sa.scope_id, sess.student_id
+          FROM scope_assessments sa
+          JOIN assessment_sessions sess ON sess.assessment_id = sa.assessment_id
+        ),
+        scope_sizes AS (
+          SELECT category, scope_id, COUNT(DISTINCT assessment_id) AS assessment_count
+          FROM scope_assessments GROUP BY category, scope_id
+        ),
+        passed_by_learner AS (
+          SELECT sa.category, sa.scope_id, sub.student_id,
+            COUNT(DISTINCT sub.assessment_id) AS passed_assessment_count
+          FROM scope_assessments sa
+          JOIN assessment_submissions sub ON sub.assessment_id = sa.assessment_id
+          WHERE sub.passed = 1
+          GROUP BY sa.category, sa.scope_id, sub.student_id
+        ),
+        learner_metrics AS (
+          SELECT l.category, l.scope_id, COUNT(*) AS learners,
+            SUM(CASE WHEN ss.assessment_count > 0
+              AND COALESCE(p.passed_assessment_count, 0) = ss.assessment_count THEN 1 ELSE 0 END) AS mastered
+          FROM learners l
+          JOIN scope_sizes ss ON ss.category = l.category AND ss.scope_id = l.scope_id
+          LEFT JOIN passed_by_learner p
+            ON p.category = l.category AND p.scope_id = l.scope_id AND p.student_id = l.student_id
+          GROUP BY l.category, l.scope_id
+        )
+        SELECT e.category, e.id, e.title,
+          COALESCE(a.attempts, 0) AS attempts,
+          COALESCE(a.failed, 0) AS failed,
+          CASE WHEN COALESCE(a.attempts, 0) = 0 THEN NULL
+            ELSE CAST(ROUND(100.0 * a.failed / a.attempts) AS INTEGER) END AS failure_rate,
+          COALESCE(l.learners, 0) AS learners,
+          COALESCE(l.mastered, 0) AS mastered,
+          CASE WHEN COALESCE(l.learners, 0) = 0 THEN NULL
+            ELSE CAST(ROUND(100.0 * l.mastered / l.learners) AS INTEGER) END AS mastery_rate,
+          COALESCE(sm.dropoff, 0) AS dropoff
+        FROM scope_entities e
+        LEFT JOIN attempt_metrics a ON a.category = e.category AND a.scope_id = e.id
+        LEFT JOIN learner_metrics l ON l.category = e.category AND l.scope_id = e.id
+        LEFT JOIN session_metrics sm ON sm.category = e.category AND sm.scope_id = e.id
+      `).all(cutoff);
+      return { data: rows, error: null };
+    } catch (err) {
+      return {
+        data: null,
+        error: { message: err instanceof Error ? err.message : "Curriculum analytics query failed." },
+      };
+    }
+  }
 
   if (fnName === "grant_verified_gamification_reward") {
     const studentId = String(args.p_student_id ?? "");

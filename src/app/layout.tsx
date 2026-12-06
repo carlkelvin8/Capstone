@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import localFont from "next/font/local";
 import { RpgSplashIntro } from "@/shared/ui/rpg-splash-intro";
 import { RpgSwordCursor } from "@/shared/ui/rpg-sword-cursor";
 import { AmbientMusicPlayer } from "@/game/audio/AmbientMusicPlayer";
 import "./globals.css";
 
-const inter = Inter({
+const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
 });
 const rpgDisplay = localFont({ src: "../../public/fonts/fraunces-semibold.ttf", weight: "600", variable: "--font-rpg", display: "swap" });
@@ -29,12 +30,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} ${rpgDisplay.variable}`}>
+    <html lang="en" className={`${jakarta.variable} ${jetbrainsMono.variable} ${rpgDisplay.variable}`}>
       <body className="min-h-screen bg-background font-sans text-foreground">
         <RpgSplashIntro />
         <RpgSwordCursor />
-        <AmbientMusicPlayer />
         {children}
+        <AmbientMusicPlayer />
       </body>
     </html>
   );

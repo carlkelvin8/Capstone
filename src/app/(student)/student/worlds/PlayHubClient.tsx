@@ -1,9 +1,24 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState, type ReactNode } from "react";
 import { Compass, Flame, Globe2 } from "lucide-react";
-import { OpenWorldArena } from "@/game/open-world/OpenWorldArena";
-import { QuestRunArena } from "@/game/quest-run/QuestRunArena";
+const OpenWorldArena = dynamic(
+  () => import("@/game/open-world/OpenWorldArena").then((module) => module.OpenWorldArena),
+  { loading: () => <GameLoading label="Loading Animonia…" /> }
+);
+const QuestRunArena = dynamic(
+  () => import("@/game/quest-run/QuestRunArena").then((module) => module.QuestRunArena),
+  { loading: () => <GameLoading label="Loading Sky Run…" /> }
+);
+
+function GameLoading({ label }: { label: string }) {
+  return (
+    <div role="status" className="grid min-h-64 place-items-center rounded-2xl border border-slate-700 bg-slate-950 text-sm text-slate-200">
+      {label}
+    </div>
+  );
+}
 import type { PlayableCharacterDefinition } from "@/modules/characters/registry";
 
 type PlayMode = "open-world" | "sky-run" | "worlds";

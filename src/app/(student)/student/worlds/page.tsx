@@ -14,19 +14,15 @@ interface Props {
 
 export default async function StudentWorldsRoute({ searchParams }: Props) {
   const session = await requireRole(["student"]);
-  const selectedCharacter = await getAuthorizedStudentSelectedCharacter(
-    session.userId,
-    session.profile.role
-  );
+  const [selectedCharacter, worlds, resolvedParams] = await Promise.all([
+    getAuthorizedStudentSelectedCharacter(session.userId, session.profile.role),
+    getStudentWorldsList(session.userId, session.profile.role),
+    searchParams ?? Promise.resolve({}),
+  ]);
 
   if (!selectedCharacter) {
     redirect(`${CHARACTER_ROUTES.select}?redirect=/student/worlds`);
   }
-
-  const [worlds, resolvedParams] = await Promise.all([
-    getStudentWorldsList(session.userId, session.profile.role),
-    searchParams ?? Promise.resolve({}),
-  ]);
 
   const character = getCharacterDefinition(selectedCharacter.slug);
   const rawMode = (resolvedParams as { mode?: string }).mode;

@@ -25,7 +25,7 @@ import {
   updateAuthenticatedPassword,
   updateOwnProfileName,
 } from "./db";
-import { assertAuthRateLimit } from "./rate-limit";
+import { assertDistributedAuthRateLimit } from "./rate-limit";
 import {
   changePasswordSchema,
   forgotPasswordSchema,
@@ -64,7 +64,7 @@ export async function loginAction(
       );
     }
 
-    assertAuthRateLimit("login", parsed.data.email, {
+    await assertDistributedAuthRateLimit("login", parsed.data.email, {
       maxAttempts: 5,
       windowMs: 60_000,
     });
@@ -134,7 +134,7 @@ export async function registerAction(
       );
     }
 
-    assertAuthRateLimit("register", parsed.data.email, {
+    await assertDistributedAuthRateLimit("register", parsed.data.email, {
       maxAttempts: 5,
       windowMs: 300_000,
     });
@@ -190,7 +190,7 @@ export async function forgotPasswordAction(
       );
     }
 
-    assertAuthRateLimit("forgot_password", parsed.data.email, {
+    await assertDistributedAuthRateLimit("forgot_password", parsed.data.email, {
       maxAttempts: 3,
       windowMs: 300_000,
     });
@@ -244,7 +244,7 @@ export async function resetPasswordAction(
       );
     }
 
-    assertAuthRateLimit("reset_password", session.userId, {
+    await assertDistributedAuthRateLimit("reset_password", session.userId, {
       maxAttempts: 5,
       windowMs: 300_000,
     });
@@ -288,7 +288,7 @@ export async function resendVerificationAction(
       );
     }
 
-    assertAuthRateLimit("resend_verification", parsed.data.email, {
+    await assertDistributedAuthRateLimit("resend_verification", parsed.data.email, {
       maxAttempts: 3,
       windowMs: 300_000,
     });

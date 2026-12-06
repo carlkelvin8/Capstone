@@ -4,7 +4,6 @@ import { Card, CardContent } from "@/shared/ui/card";
 import { PageHeader } from "@/shared/ui/page-header";
 import { BossFightQuizRunner } from "@/modules/assessments/components/BossFightQuizRunner";
 import { ASSESSMENTS_ROUTES } from "@/modules/assessments/routes";
-import { startOrResumeAssessmentSession } from "@/modules/assessments/service";
 import { requireRole } from "@/modules/authentication/auth";
 
 interface Props {
@@ -12,20 +11,14 @@ interface Props {
 }
 
 export default async function StudentAssessmentPlayRoute({ params }: Props) {
-  const session = await requireRole(["student"]);
+  await requireRole(["student"]);
   const { id } = await params;
-
-  const activeSession = await startOrResumeAssessmentSession(
-    session.userId,
-    session.profile.role,
-    { assessmentId: id }
-  );
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={activeSession.assessmentTitle}
-        description={`Boss Encounter: ${activeSession.bossBattle.bossName}`}
+        title="Assessment"
+        description="Complete your boss encounter and review your results."
         primaryAction={
           <Button asChild variant="outline">
             <Link href={ASSESSMENTS_ROUTES.studentIndex}>
@@ -37,8 +30,7 @@ export default async function StudentAssessmentPlayRoute({ params }: Props) {
       <Card>
         <CardContent className="pt-6">
           <BossFightQuizRunner
-            assessmentId={activeSession.assessmentId}
-            initialSession={activeSession}
+            assessmentId={id}
           />
         </CardContent>
       </Card>

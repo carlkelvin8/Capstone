@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -9,6 +10,9 @@ import {
   verifyLocalSessionToken,
 } from "../session";
 import { ALL_PLAYABLE_CHARACTERS } from "@/modules/characters/registry";
+import { getSqliteDb } from "../schema-and-seed";
+import { readSqliteTeacherWorkspace } from "../teacher-workspace";
+import { saveSqliteGameWorldState } from "../game-world-state";
 
 const TEST_DB_PATH = path.join(
   os.tmpdir(),
@@ -33,6 +37,62 @@ describe("SQLite Local Compatibility Layer", () => {
           // Windows handle cleanup best-effort
         }
       }
+    }
+  });
+
+  it("counts all teacher dashboard attempts while bounding recent activity", () => {
+    const db = getSqliteDb();
+    const { teacher_id, student_id } = db.prepare(`
+      select c.teacher_id, e.student_id
+      from classrooms c join classroom_enrollments e on e.classroom_id = c.id
+      where not c.is_archived limit 1
+    `).get() as { teacher_id: string; student_id: string };
+    const baseline = readSqliteTeacherWorkspace(teacher_id);
+    const submittedAt = new Date().toISOString();
+    db.exec("savepoint dashboard_fixture");
+    try {
+      const insert = db.prepare(`
+        insert into assessment_submissions
+          (id, assessment_id, student_id, submitted_at, score_percent, passed)
+        values (?, ?, ?, ?, ?, ?)
+      `);
+      const assessment = db.prepare("select id from assessments limit 1").get() as { id: string };
+      for (let i = 0; i < 250; i += 1) {
+        insert.run(randomUUID(), assessment.id, student_id, submittedAt, i < 200 ? 90 : 40, i < 200 ? 1 : 0);
+      }
+      const summary = readSqliteTeacherWorkspace(teacher_id);
+      expect(summary.assessmentSubmissionsCount).toBe(baseline.assessmentSubmissionsCount + 250);
+      expect(summary.recentActivity).toHaveLength(200);
+      expect(summary.activityTrend.at(-1)?.value).toBe((baseline.activityTrend.at(-1)?.value ?? 0) + 250);
+      expect(summary.passRatePercent).toBe(80);
+      expect(summary.averageAssessmentPercent).toBe(80);
+      expect(summary.scoreByClass[0]?.value).toBe(80);
+      expect(readSqliteTeacherWorkspace(randomUUID()).assessmentSubmissionsCount).toBe(0);
+    } finally {
+      db.exec("rollback to dashboard_fixture; release dashboard_fixture");
+    }
+  });
+
+  it("authorizes SQLite checkpoints and leaves unchanged rows untouched", () => {
+    const db = getSqliteDb();
+    const { world_id, student_id } = db.prepare(`
+      select w.id as world_id, e.student_id from game_maps w
+      join classrooms c on c.subject_id = w.subject_id
+      join classroom_enrollments e on e.classroom_id = c.id
+      where w.is_active and not c.is_archived limit 1
+    `).get() as { world_id: string; student_id: string };
+    db.exec("savepoint checkpoint_fixture");
+    try {
+      expect(saveSqliteGameWorldState(randomUUID(), "student", world_id, 92, 192, null)).toBe("forbidden");
+      expect(saveSqliteGameWorldState(student_id, "student", world_id, 92, 192, randomUUID())).toBe("invalid-quest");
+      expect(saveSqliteGameWorldState(student_id, "student", world_id, 92, 192, null)).toBe("saved");
+      db.prepare("update student_world_states set updated_at = 'fixture' where student_id = ? and world_id = ?")
+        .run(student_id, world_id);
+      expect(saveSqliteGameWorldState(student_id, "student", world_id, 92, 192, null)).toBe("saved");
+      expect(db.prepare("select player_x, updated_at from student_world_states where student_id = ? and world_id = ?")
+        .get(student_id, world_id)).toMatchObject({ player_x: 92, updated_at: "fixture" });
+    } finally {
+      db.exec("rollback to checkpoint_fixture; release checkpoint_fixture");
     }
   });
 
@@ -167,5 +227,102 @@ describe("SQLite Local Compatibility Layer", () => {
     const rows = await client.from("student_lesson_completions")
       .select("id").eq("student_id", completion.student_id);
     expect(rows.data).toHaveLength(1);
+  });
+
+  it("writes a correction history row and rejects a changed mark without a reason", async () => {
+    const client = createSqliteCompatClient();
+    const record = {
+      id: randomUUID(),
+      classroom_id: "55555555-5555-4555-8555-555555555501",
+      student_id: "11111111-1111-4111-8111-111111111103",
+      attendance_date: "2026-01-02",
+      status: "absent",
+      note: "",
+      marked_by: "11111111-1111-4111-8111-111111111102",
+      correction_reason: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    const inserted = await client.from("attendance_records").upsert(record, {
+      onConflict: "classroom_id,student_id,attendance_date",
+    });
+    expect(inserted.error).toBeNull();
+    const dateRange = await client.from("attendance_records")
+      .select("attendance_date")
+      .gte("attendance_date", "2026-01-01")
+      .lte("attendance_date", "2026-01-02");
+    expect(dateRange.error).toBeNull();
+    expect(dateRange.data).toEqual([{ attendance_date: record.attendance_date }]);
+
+    const correctionPayload = {
+      classroom_id: record.classroom_id,
+      student_id: record.student_id,
+      attendance_date: record.attendance_date,
+      status: "present",
+      note: "",
+      marked_by: record.marked_by,
+    };
+    const missingReason = await client.from("attendance_records").upsert({
+      ...correctionPayload, correction_reason: null,
+    }, { onConflict: "classroom_id,student_id,attendance_date" });
+    expect(missingReason.error?.message).toContain("correction reason");
+
+    const corrected = await client.from("attendance_records").upsert({
+      ...correctionPayload,
+      correction_reason: "Student was present; original mark was entered in error.",
+    }, { onConflict: "classroom_id,student_id,attendance_date" });
+    expect(corrected.error).toBeNull();
+
+    const stored = await client.from("attendance_records")
+      .select("id, status")
+      .eq("classroom_id", record.classroom_id)
+      .eq("student_id", record.student_id)
+      .eq("attendance_date", record.attendance_date)
+      .maybeSingle();
+    expect(stored.error).toBeNull();
+    expect(stored.data).toMatchObject({ id: record.id, status: "present" });
+
+    const history = await client.from("attendance_record_history")
+      .select("attendance_date, from_status, to_status, correction_reason, changed_by, changed_by_name")
+      .eq("attendance_record_id", record.id);
+    expect(history.error).toBeNull();
+    expect(history.data).toMatchObject([{
+      attendance_date: record.attendance_date,
+      from_status: "absent",
+      to_status: "present",
+      correction_reason: "Student was present; original mark was entered in error.",
+      changed_by: record.marked_by,
+      changed_by_name: "Ms. Elena Reyes",
+    }]);
+
+    const reportSummary = await client.rpc("get_attendance_report_summary", {
+      p_classroom_ids: [record.classroom_id],
+      p_from_date: record.attendance_date,
+      p_to_date: record.attendance_date,
+    });
+    expect(reportSummary.error).toBeNull();
+    expect(reportSummary.data).toMatchObject([{
+      record_count: 1,
+      present_count: 1,
+      late_count: 0,
+      absent_count: 0,
+      excused_count: 0,
+    }]);
+
+    const correctionSummary = await client.rpc("get_attendance_correction_summary", {
+      p_record_ids: [record.id],
+    });
+    expect(correctionSummary.error).toBeNull();
+    expect(correctionSummary.data).toMatchObject([{
+      attendance_record_id: record.id,
+      correction_count: 1,
+      from_status: "absent",
+      to_status: "present",
+      correction_reason: "Student was present; original mark was entered in error.",
+      changed_by_name: "Ms. Elena Reyes",
+    }]);
+
+    await client.from("attendance_records").delete().eq("id", record.id);
   });
 });

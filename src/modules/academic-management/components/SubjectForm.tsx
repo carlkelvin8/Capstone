@@ -88,7 +88,7 @@ export function SubjectForm({ initial, gradeLevels }: SubjectFormProps) {
 
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">Associated Grade Levels</legend>
-        <div className="grid grid-cols-2 gap-2 rounded-md border p-3">
+        <div className="grid grid-cols-1 gap-2 rounded-md border p-3 sm:grid-cols-2">
           {gradeLevels.length === 0 ? (
             <p className="col-span-2 text-xs text-muted-foreground">
               No active grade levels configured yet.

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/empty-state";
@@ -15,13 +16,25 @@ import { ASSESSMENTS_ROUTES } from "@/modules/assessments/routes";
 import { requireRole } from "@/modules/authentication/auth";
 import { StudentProgressSubNav } from "@/modules/student/components/StudentProgressSubNav";
 import { getStudentAssessmentHistoryList } from "@/modules/student/service";
+import { AppError } from "@/shared/errors/app-error";
 
-export default async function StudentAssessmentHistoryRoute() {
+export default async function StudentAssessmentHistoryRoute({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const session = await requireRole(["student"]);
-  const submissions = await getStudentAssessmentHistoryList(
+  const query = await searchParams;
+  const cursor = typeof query.cursor === "string" ? query.cursor : undefined;
+  const history = await getStudentAssessmentHistoryList(
     session.userId,
-    session.profile.role
-  );
+    session.profile.role,
+    query.cursor,
+  ).catch((error: unknown) => {
+    if (error instanceof AppError && error.code === "VALIDATION_ERROR") redirect("/student/progress/assessments");
+    throw error;
+  });
+  const submissions = history.rows;
 
   return (
     <div className="space-y-6">
@@ -38,12 +51,15 @@ export default async function StudentAssessmentHistoryRoute() {
       />
       <StudentProgressSubNav />
 
-      {submissions.length === 0 ? (
+      {history.totalCount === 0 || (history.rows.length === 0 && cursor) ? (
         <EmptyState
-          title="No assessments completed yet"
-          description="Your submitted assessment scores will appear here."
+          title={history.totalCount === 0 ? "No assessments completed yet" : "No more assessment attempts"}
+          description={history.totalCount === 0 ? "Your submitted assessment scores will appear here." : "This page cursor no longer points to an available page."}
+          action={cursor ? <Button asChild variant="outline"><Link href="/student/progress/assessments">Return to first page</Link></Button> : undefined}
         />
       ) : (
+        <>
+        <p role="status" className="text-sm text-muted-foreground">Showing {submissions.length} of {history.totalCount.toLocaleString()} assessment attempts.</p>
         <Table>
           <TableHeader>
             <TableRow>
@@ -84,6 +100,14 @@ export default async function StudentAssessmentHistoryRoute() {
             ))}
           </TableBody>
         </Table>
+        {cursor || history.nextCursor ? (
+          <nav aria-label="Assessment history pages" className="flex items-center justify-between gap-3">
+            {cursor ? <Button asChild variant="outline" size="sm"><Link href="/student/progress/assessments">First page</Link></Button> : <span />}
+            <span className="text-sm text-muted-foreground">Newest attempts first</span>
+            {history.nextCursor ? <Button asChild variant="outline" size="sm"><Link href={`/student/progress/assessments?cursor=${encodeURIComponent(history.nextCursor)}`}>Next</Link></Button> : <span />}
+          </nav>
+        ) : null}
+        </>
       )}
     </div>
   );

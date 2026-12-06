@@ -77,7 +77,7 @@ export function AmbientMusicPlayer() {
           ? `Playing: ${MOOD_LABELS[state.mood]} (click to mute)`
           : "Ambient music muted (click to play)"
       }
-      className="fixed bottom-4 right-4 z-50 inline-flex items-center gap-2 rounded-full border border-[#d3bd86]/35 bg-[#0a171f]/88 px-3.5 py-2 text-[11px] font-medium text-[#efe6c4] shadow-xl backdrop-blur-md transition-all hover:border-[#d3bd86]/70 hover:bg-[#102430]"
+      className="ambient-music-toggle inline-flex min-h-12 items-center gap-2 rounded-full border border-[#d3bd86]/35 bg-[#0a171f]/88 px-3.5 py-2 text-[11px] font-medium text-[#efe6c4] shadow-xl backdrop-blur-md transition-all hover:border-[#d3bd86]/70 hover:bg-[#102430] lg:fixed lg:bottom-4 lg:right-4 lg:z-50 lg:min-h-0"
     >
       {isOn ? (
         <Music
@@ -89,7 +89,7 @@ export function AmbientMusicPlayer() {
       ) : (
         <VolumeX className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
       )}
-      <span className="font-mono tracking-wide">
+      <span className="ambient-music-label font-mono tracking-wide">
         {isOn ? MOOD_LABELS[state.mood] : "Music Off"}
       </span>
     </button>
