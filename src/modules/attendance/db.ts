@@ -122,14 +122,20 @@ export async function listTeacherAttendanceClassrooms(
   teacherId: string
 ): Promise<AttendanceReportClassroom[]> {
   const db = await createSupabaseServerClient();
-  const { data, error } = await db
-    .from("classrooms")
-    .select("id, name")
-    .eq("teacher_id", teacherId)
-    .order("name", { ascending: true });
-
-  if (error) throw new AppError("DATABASE_ERROR", "Could not load your attendance classes.");
-  return (data ?? []) as AttendanceReportClassroom[];
+  const classrooms: AttendanceReportClassroom[] = [];
+  const batchSize = 250;
+  let afterId: string | undefined;
+  while (true) {
+    const query = db.from("classrooms").select("id, name").eq("teacher_id", teacherId);
+    if (afterId) query.gt("id", afterId);
+    const { data, error } = await query.order("id").limit(batchSize);
+    if (error) throw new AppError("DATABASE_ERROR", "Could not load your attendance classes.");
+    const batch = (data ?? []) as AttendanceReportClassroom[];
+    classrooms.push(...batch);
+    if (batch.length < batchSize) break;
+    afterId = batch.at(-1)?.id;
+  }
+  return classrooms.sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id));
 }
 
 export async function listClassStudents(classroomId: string): Promise<AttendanceStudent[]> {
@@ -220,11 +226,24 @@ export async function listAttendanceReportRows(
   fromDate: string,
   toDate: string,
   rawCursor: string | undefined,
-  pageSize: number
+  pageSize: number,
 ): Promise<AttendancePage<AttendanceReportRow>> {
+  const [page, summary] = await Promise.all([
+    listAttendanceReportPage(classroomIds, fromDate, toDate, rawCursor, pageSize),
+    getAttendanceReportSummary(classroomIds, fromDate, toDate),
+  ]);
+  return { ...page, summary };
+}
+
+export async function listAttendanceReportPage(
+  classroomIds: string[],
+  fromDate: string,
+  toDate: string,
+  rawCursor: string | undefined,
+  pageSize: number
+): Promise<Pick<AttendancePage<AttendanceReportRow>, "rows" | "nextCursor">> {
   const limit = Math.min(Math.max(1, Math.floor(pageSize)), 100);
-  const summary = await getAttendanceReportSummary(classroomIds, fromDate, toDate);
-  if (classroomIds.length === 0) return { rows: [], summary, nextCursor: null };
+  if (classroomIds.length === 0) return { rows: [], nextCursor: null };
 
   const cursor = decodeKeysetCursor(rawCursor);
   if (cursor && !isAttendanceDate(cursor.sortValue)) {
@@ -242,7 +261,7 @@ export async function listAttendanceReportRows(
   const records = batchRows.flat().sort(compareAttendanceRecords).slice(0, limit + 1);
   const hasMore = records.length > limit;
   const visibleRecords = records.slice(0, limit);
-  if (visibleRecords.length === 0) return { rows: [], summary, nextCursor: null };
+  if (visibleRecords.length === 0) return { rows: [], nextCursor: null };
 
   const profileIds = [...new Set(visibleRecords.flatMap((record) => [record.student_id, record.marked_by]))];
   const pageClassroomIds = [...new Set(visibleRecords.map((record) => record.classroom_id))];
@@ -291,7 +310,6 @@ export async function listAttendanceReportRows(
   const lastRecord = visibleRecords.at(-1);
   return {
     rows,
-    summary,
     nextCursor: hasMore && lastRecord
       ? encodeKeysetCursor({ sortValue: lastRecord.attendance_date, id: lastRecord.id })
       : null,

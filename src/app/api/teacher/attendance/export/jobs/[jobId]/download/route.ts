@@ -42,13 +42,14 @@ export async function GET(_request: Request, { params }: RouteProps): Promise<Re
         controller.error(new Error("An attendance export file is missing."));
         return;
       }
-      let content = await data.text();
-      if (chunkIndex > 0) {
+      if (chunkIndex === 0) {
+        controller.enqueue(new Uint8Array(await data.arrayBuffer()));
+      } else {
+        const content = await data.text();
         const headerEnd = content.indexOf("\r\n");
-        content = headerEnd >= 0 ? content.slice(headerEnd + 2).replace(/^\uFEFF/, "") : "";
+        if (headerEnd >= 0) controller.enqueue(encoder.encode(content.slice(headerEnd + 2)));
       }
       chunkIndex += 1;
-      if (content) controller.enqueue(encoder.encode(content));
       if (chunkIndex >= job.chunk_count) controller.close();
     },
   });

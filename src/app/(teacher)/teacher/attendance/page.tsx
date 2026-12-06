@@ -82,6 +82,7 @@ export default async function TeacherAttendanceReportPage({ searchParams }: Prop
   if (filters.classroomId) exportParams.set("classroomId", filters.classroomId);
   const exportFilters = { classroomId: filters.classroomId, fromDate: filters.fromDate, toDate: filters.toDate };
   const firstPageHref = `/teacher/attendance?${exportParams.toString()}`;
+  const exportStorageKey = `attendance-export:${session.userId}:${exportParams.toString()}`;
   const nextPageHref = report?.nextCursor
     ? `/teacher/attendance?${new URLSearchParams({ ...Object.fromEntries(exportParams), cursor: report.nextCursor }).toString()}`
     : null;
@@ -111,7 +112,7 @@ export default async function TeacherAttendanceReportPage({ searchParams }: Prop
         </div>
         <div className="flex flex-wrap gap-2 sm:col-span-2 xl:col-span-1">
           <Button type="submit" className="flex-1 sm:flex-none"><CalendarDays className="mr-2 h-4 w-4" aria-hidden="true" />Apply filters</Button>
-          <AttendanceExportButton filters={exportFilters} />
+          <AttendanceExportButton key={exportStorageKey} storageKey={exportStorageKey} filters={exportFilters} />
         </div>
       </form>
 

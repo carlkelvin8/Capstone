@@ -16,13 +16,18 @@ export async function GET(_request: Request, { params }: RouteProps): Promise<Re
 
   const db = await createSupabaseServerClient();
   const { data, error } = await db.from("attendance_export_jobs")
-    .select("status, row_count, error_message")
+    .select("status, row_count, error_message, expires_at")
     .eq("id", jobId)
     .maybeSingle();
-  if (error || !data) return Response.json({ error: "Export not found." }, { status: 404 });
+  const headers = { "Cache-Control": "private, no-store" };
+  if (error) return Response.json({ error: "Could not check export status." }, { status: 500, headers });
+  if (!data) return Response.json({ error: "Export not found." }, { status: 404, headers });
+  if (data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) {
+    return Response.json({ error: "This export has expired. Request a new export to continue." }, { status: 410, headers });
+  }
   return Response.json({
     status: data.status,
     rowCount: Number(data.row_count ?? 0),
     errorMessage: data.status === "failed" ? data.error_message : null,
-  }, { headers: { "Cache-Control": "private, no-store" } });
+  }, { headers });
 }

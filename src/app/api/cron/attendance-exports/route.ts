@@ -41,18 +41,20 @@ async function removeExpiredExports(admin: ReturnType<typeof createSupabaseAdmin
   const failedCutoff = new Date(Date.now() - 24 * 60 * 60 * 1_000).toISOString();
   const [completed, failed] = await Promise.all([
     admin.from("attendance_export_jobs")
-      .select("id, chunk_count")
+      .select("id, chunk_count, status")
       .eq("status", "completed")
       .lt("expires_at", expiredCutoff)
       .limit(10),
     admin.from("attendance_export_jobs")
-      .select("id, chunk_count")
+      .select("id, chunk_count, status")
       .eq("status", "failed")
       .lt("updated_at", failedCutoff)
       .limit(10),
   ]);
   for (const job of [...(completed.data ?? []), ...(failed.data ?? [])]) {
-    const paths = Array.from({ length: Number(job.chunk_count) }, (_, index) =>
+    // A failed checkpoint may have already uploaded the next chunk.
+    const objectCount = Number(job.chunk_count) + (job.status === "failed" ? 1 : 0);
+    const paths = Array.from({ length: objectCount }, (_, index) =>
       `${job.id}/chunk-${String(index).padStart(5, "0")}.csv`
     );
     if (paths.length > 0) {
