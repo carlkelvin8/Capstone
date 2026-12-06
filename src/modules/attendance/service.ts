@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { assertTeacherOwnsClassroom } from "@/modules/classroom-management/auth";
 import { fetchTeacherClassroomById } from "@/modules/classroom-management/db";
 import { assertStudentAccess } from "@/modules/student/auth";
@@ -61,12 +62,14 @@ export interface TeacherAttendanceReport {
   rows: AttendanceReportRow[];
 }
 
-async function loadTeacherAttendanceReport(
+// React's request-scoped cache deduplicates identical report reads during a
+// single server render without retaining student data across users or requests.
+const loadTeacherAttendanceReport = cache(async (
   actorId: string,
   classroomId: string | undefined,
   fromDate: string,
   toDate: string
-): Promise<TeacherAttendanceReport> {
+): Promise<TeacherAttendanceReport> => {
   const classrooms = await listTeacherAttendanceClassrooms(actorId);
   const allowedIds = new Set(classrooms.map((classroom) => classroom.id));
   if (classroomId && !allowedIds.has(classroomId)) {
@@ -82,7 +85,7 @@ async function loadTeacherAttendanceReport(
     classrooms,
     rows,
   };
-}
+});
 
 export async function getTeacherAttendanceReport(
   actorId: string,
