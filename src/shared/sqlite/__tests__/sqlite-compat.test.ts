@@ -10,6 +10,9 @@ import {
   verifyLocalSessionToken,
 } from "../session";
 import { ALL_PLAYABLE_CHARACTERS } from "@/modules/characters/registry";
+import { getSqliteDb } from "../schema-and-seed";
+import { readSqliteTeacherWorkspace } from "../teacher-workspace";
+import { saveSqliteGameWorldState } from "../game-world-state";
 
 const TEST_DB_PATH = path.join(
   os.tmpdir(),
@@ -34,6 +37,62 @@ describe("SQLite Local Compatibility Layer", () => {
           // Windows handle cleanup best-effort
         }
       }
+    }
+  });
+
+  it("counts all teacher dashboard attempts while bounding recent activity", () => {
+    const db = getSqliteDb();
+    const { teacher_id, student_id } = db.prepare(`
+      select c.teacher_id, e.student_id
+      from classrooms c join classroom_enrollments e on e.classroom_id = c.id
+      where not c.is_archived limit 1
+    `).get() as { teacher_id: string; student_id: string };
+    const baseline = readSqliteTeacherWorkspace(teacher_id);
+    const submittedAt = new Date().toISOString();
+    db.exec("savepoint dashboard_fixture");
+    try {
+      const insert = db.prepare(`
+        insert into assessment_submissions
+          (id, assessment_id, student_id, submitted_at, score_percent, passed)
+        values (?, ?, ?, ?, ?, ?)
+      `);
+      const assessment = db.prepare("select id from assessments limit 1").get() as { id: string };
+      for (let i = 0; i < 250; i += 1) {
+        insert.run(randomUUID(), assessment.id, student_id, submittedAt, i < 200 ? 90 : 40, i < 200 ? 1 : 0);
+      }
+      const summary = readSqliteTeacherWorkspace(teacher_id);
+      expect(summary.assessmentSubmissionsCount).toBe(baseline.assessmentSubmissionsCount + 250);
+      expect(summary.recentActivity).toHaveLength(200);
+      expect(summary.activityTrend.at(-1)?.value).toBe((baseline.activityTrend.at(-1)?.value ?? 0) + 250);
+      expect(summary.passRatePercent).toBe(80);
+      expect(summary.averageAssessmentPercent).toBe(80);
+      expect(summary.scoreByClass[0]?.value).toBe(80);
+      expect(readSqliteTeacherWorkspace(randomUUID()).assessmentSubmissionsCount).toBe(0);
+    } finally {
+      db.exec("rollback to dashboard_fixture; release dashboard_fixture");
+    }
+  });
+
+  it("authorizes SQLite checkpoints and leaves unchanged rows untouched", () => {
+    const db = getSqliteDb();
+    const { world_id, student_id } = db.prepare(`
+      select w.id as world_id, e.student_id from game_maps w
+      join classrooms c on c.subject_id = w.subject_id
+      join classroom_enrollments e on e.classroom_id = c.id
+      where w.is_active and not c.is_archived limit 1
+    `).get() as { world_id: string; student_id: string };
+    db.exec("savepoint checkpoint_fixture");
+    try {
+      expect(saveSqliteGameWorldState(randomUUID(), "student", world_id, 92, 192, null)).toBe("forbidden");
+      expect(saveSqliteGameWorldState(student_id, "student", world_id, 92, 192, randomUUID())).toBe("invalid-quest");
+      expect(saveSqliteGameWorldState(student_id, "student", world_id, 92, 192, null)).toBe("saved");
+      db.prepare("update student_world_states set updated_at = 'fixture' where student_id = ? and world_id = ?")
+        .run(student_id, world_id);
+      expect(saveSqliteGameWorldState(student_id, "student", world_id, 92, 192, null)).toBe("saved");
+      expect(db.prepare("select player_x, updated_at from student_world_states where student_id = ? and world_id = ?")
+        .get(student_id, world_id)).toMatchObject({ player_x: 92, updated_at: "fixture" });
+    } finally {
+      db.exec("rollback to checkpoint_fixture; release checkpoint_fixture");
     }
   });
 
