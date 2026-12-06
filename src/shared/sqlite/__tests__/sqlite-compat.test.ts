@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -167,5 +168,75 @@ describe("SQLite Local Compatibility Layer", () => {
     const rows = await client.from("student_lesson_completions")
       .select("id").eq("student_id", completion.student_id);
     expect(rows.data).toHaveLength(1);
+  });
+
+  it("writes a correction history row and rejects a changed mark without a reason", async () => {
+    const client = createSqliteCompatClient();
+    const record = {
+      id: randomUUID(),
+      classroom_id: "55555555-5555-4555-8555-555555555501",
+      student_id: "11111111-1111-4111-8111-111111111103",
+      attendance_date: "2026-01-02",
+      status: "absent",
+      note: "",
+      marked_by: "11111111-1111-4111-8111-111111111102",
+      correction_reason: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    const inserted = await client.from("attendance_records").upsert(record, {
+      onConflict: "classroom_id,student_id,attendance_date",
+    });
+    expect(inserted.error).toBeNull();
+    const dateRange = await client.from("attendance_records")
+      .select("attendance_date")
+      .gte("attendance_date", "2026-01-01")
+      .lte("attendance_date", "2026-01-02");
+    expect(dateRange.error).toBeNull();
+    expect(dateRange.data).toEqual([{ attendance_date: record.attendance_date }]);
+
+    const correctionPayload = {
+      classroom_id: record.classroom_id,
+      student_id: record.student_id,
+      attendance_date: record.attendance_date,
+      status: "present",
+      note: "",
+      marked_by: record.marked_by,
+    };
+    const missingReason = await client.from("attendance_records").upsert({
+      ...correctionPayload, correction_reason: null,
+    }, { onConflict: "classroom_id,student_id,attendance_date" });
+    expect(missingReason.error?.message).toContain("correction reason");
+
+    const corrected = await client.from("attendance_records").upsert({
+      ...correctionPayload,
+      correction_reason: "Student was present; original mark was entered in error.",
+    }, { onConflict: "classroom_id,student_id,attendance_date" });
+    expect(corrected.error).toBeNull();
+
+    const stored = await client.from("attendance_records")
+      .select("id, status")
+      .eq("classroom_id", record.classroom_id)
+      .eq("student_id", record.student_id)
+      .eq("attendance_date", record.attendance_date)
+      .maybeSingle();
+    expect(stored.error).toBeNull();
+    expect(stored.data).toMatchObject({ id: record.id, status: "present" });
+
+    const history = await client.from("attendance_record_history")
+      .select("attendance_date, from_status, to_status, correction_reason, changed_by, changed_by_name")
+      .eq("attendance_record_id", record.id);
+    expect(history.error).toBeNull();
+    expect(history.data).toMatchObject([{
+      attendance_date: record.attendance_date,
+      from_status: "absent",
+      to_status: "present",
+      correction_reason: "Student was present; original mark was entered in error.",
+      changed_by: record.marked_by,
+      changed_by_name: "Ms. Elena Reyes",
+    }]);
+
+    await client.from("attendance_records").delete().eq("id", record.id);
   });
 });

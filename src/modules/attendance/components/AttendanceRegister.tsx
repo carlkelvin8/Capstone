@@ -1,10 +1,11 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { Check, LoaderCircle, Users } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Check, History, LoaderCircle, Users } from "lucide-react";
 import { saveAttendanceAction } from "../actions";
 import type { SaveAttendanceResult } from "../actions";
-import type { AttendanceRecord, AttendanceStudent } from "../db";
+import type { AttendanceCorrection, AttendanceRecord, AttendanceStudent } from "../db";
 import type { AttendanceStatus } from "../schemas";
 import type { ActionResult } from "@/shared/errors/app-error";
 import { Button } from "@/shared/ui/button";
@@ -14,9 +15,11 @@ interface AttendanceRegisterProps {
   attendanceDate: string;
   students: AttendanceStudent[];
   records: AttendanceRecord[];
+  corrections: AttendanceCorrection[];
 }
 
-type Draft = { status: AttendanceStatus | ""; note: string };
+type Draft = { status: AttendanceStatus | ""; note: string; correctionReason: string };
+type SavedMark = { status: AttendanceStatus; note: string };
 
 const STATUSES: Array<{ value: AttendanceStatus; label: string }> = [
   { value: "present", label: "Present" },
@@ -29,7 +32,25 @@ function initialDrafts(records: AttendanceRecord[]): Record<string, Draft> {
   return Object.fromEntries(records.map((record) => [record.student_id, {
     status: record.status,
     note: record.note ?? "",
+    correctionReason: "",
   }]));
+}
+
+function initialSavedMarks(records: AttendanceRecord[]): Record<string, SavedMark> {
+  return Object.fromEntries(records.map((record) => [record.student_id, {
+    status: record.status,
+    note: record.note ?? "",
+  }]));
+}
+
+const STATUS_LABELS: Record<AttendanceStatus, string> = {
+  present: "Present", late: "Late", absent: "Absent", excused: "Excused",
+};
+
+function formatCorrectionTime(value: string): string {
+  return new Intl.DateTimeFormat("en-PH", {
+    dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila",
+  }).format(new Date(value));
 }
 
 export function AttendanceRegister({
@@ -37,14 +58,26 @@ export function AttendanceRegister({
   attendanceDate,
   students,
   records,
+  corrections,
 }: AttendanceRegisterProps) {
+  const router = useRouter();
   const [drafts, setDrafts] = useState(() => initialDrafts(records));
   const [actionState, formAction, isPending] = useActionState<
     ActionResult<SaveAttendanceResult> | null,
     FormData
   >(saveAttendanceAction, null);
   const [notice, setNotice] = useState<ActionResult<SaveAttendanceResult> | null>(null);
-  const [savedStudentIds, setSavedStudentIds] = useState(() => new Set(records.map((record) => record.student_id)));
+  const [savedMarks, setSavedMarks] = useState(() => initialSavedMarks(records));
+
+  const correctionsByStudent = useMemo(() => {
+    const byStudent = new Map<string, AttendanceCorrection[]>();
+    for (const correction of corrections) {
+      const entries = byStudent.get(correction.student_id) ?? [];
+      entries.push(correction);
+      byStudent.set(correction.student_id, entries);
+    }
+    return byStudent;
+  }, [corrections]);
 
   useEffect(() => {
     if (!actionState) return;
@@ -53,10 +86,15 @@ export function AttendanceRegister({
       setDrafts(Object.fromEntries(actionState.data.entries.map((entry) => [entry.studentId, {
         status: entry.status as AttendanceStatus,
         note: entry.note,
+        correctionReason: "",
       }])));
-      setSavedStudentIds(new Set(actionState.data.entries.map((entry) => entry.studentId)));
+      setSavedMarks(Object.fromEntries(actionState.data.entries.map((entry) => [entry.studentId, {
+        status: entry.status as AttendanceStatus,
+        note: entry.note,
+      }])));
+      router.refresh();
     }
-  }, [actionState]);
+  }, [actionState, router]);
 
   const markedCount = useMemo(
     () => students.filter((student) => Boolean(drafts[student.id]?.status)).length,
@@ -68,13 +106,17 @@ export function AttendanceRegister({
       studentId: student.id,
       status: drafts[student.id]!.status,
       note: drafts[student.id]!.note,
+    correctionReason: drafts[student.id]!.correctionReason,
     }));
 
   function updateStudent(studentId: string, values: Partial<Draft>) {
     setNotice(null);
     setDrafts((current) => ({
       ...current,
-      [studentId]: { status: "", note: "", ...current[studentId], ...values },
+      [studentId]: {
+        status: "", note: "", correctionReason: "", ...current[studentId], ...values,
+        ...(Object.prototype.hasOwnProperty.call(values, "status") || Object.prototype.hasOwnProperty.call(values, "note") ? { correctionReason: "" } : {}),
+      },
     }));
   }
 
@@ -83,6 +125,7 @@ export function AttendanceRegister({
     setDrafts(Object.fromEntries(students.map((student) => [student.id, {
       status: "present" as const,
       note: drafts[student.id]?.note ?? "",
+      correctionReason: "",
     }])));
   }
 
@@ -123,7 +166,10 @@ export function AttendanceRegister({
         ) : (
           <ul className="divide-y">
             {students.map((student) => {
-              const draft = drafts[student.id] ?? { status: "", note: "" };
+              const draft = drafts[student.id] ?? { status: "", note: "", correctionReason: "" };
+              const saved = savedMarks[student.id];
+              const needsCorrection = Boolean(saved && (saved.status !== draft.status || saved.note !== draft.note));
+              const studentCorrections = correctionsByStudent.get(student.id) ?? [];
               return (
                 <li key={student.id} className="grid min-w-0 gap-3 p-4 md:grid-cols-[minmax(0,1fr)_11rem_minmax(12rem,0.8fr)] md:items-center">
                   <div className="min-w-0">
@@ -138,7 +184,7 @@ export function AttendanceRegister({
                       value={draft.status}
                       onChange={(event) => updateStudent(student.id, { status: event.target.value as AttendanceStatus | "" })}
                     >
-                      {!savedStudentIds.has(student.id) ? <option value="">Choose status</option> : null}
+                      {!saved ? <option value="">Choose status</option> : null}
                       {STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
                     </select>
                   </div>
@@ -154,6 +200,53 @@ export function AttendanceRegister({
                       placeholder="Add a short note"
                     />
                   </div>
+                  {needsCorrection ? (
+                    <div className="min-w-0 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 md:col-span-3">
+                      <label htmlFor={`correction-${student.id}`} className="mb-1 block text-sm font-medium">
+                        Why is this mark being corrected? <span aria-hidden="true" className="text-destructive">*</span>
+                      </label>
+                      <p id={`correction-help-${student.id}`} className="mb-2 text-xs text-muted-foreground">
+                        Explain the change in at least 5 characters. This reason is saved in the permanent class audit history.
+                      </p>
+                      <textarea
+                        id={`correction-${student.id}`}
+                        value={draft.correctionReason}
+                        onChange={(event) => updateStudent(student.id, { correctionReason: event.target.value })}
+                        maxLength={300}
+                        minLength={5}
+                        required
+                        aria-describedby={`correction-help-${student.id}`}
+                        className="min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        placeholder="For example: The student was present; the original mark was entered by mistake."
+                      />
+                    </div>
+                  ) : null}
+                  {studentCorrections.length > 0 ? (
+                    <details className="min-w-0 rounded-lg border p-3 md:col-span-3">
+                      <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        <History className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        Correction history ({studentCorrections.length})
+                      </summary>
+                      <ol className="mt-3 space-y-3 border-l pl-4">
+                        {studentCorrections.map((correction) => (
+                          <li key={correction.id} className="space-y-1 text-sm">
+                            <p className="font-medium">
+                              {STATUS_LABELS[correction.from_status]} <span aria-hidden="true">→</span> {STATUS_LABELS[correction.to_status]}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Changed by {correction.changed_by_name} · <time dateTime={correction.changed_at}>{formatCorrectionTime(correction.changed_at)}</time>
+                            </p>
+                            <p><span className="font-medium">Reason:</span> {correction.correction_reason}</p>
+                            {correction.from_note !== correction.to_note ? (
+                              <p className="break-words text-xs text-muted-foreground">
+                                Note changed: “{correction.from_note || "(empty)"}” → “{correction.to_note || "(empty)"}”
+                              </p>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
+                  ) : null}
                 </li>
               );
             })}
@@ -164,8 +257,8 @@ export function AttendanceRegister({
           <p role="status" aria-live="polite" className="min-h-5 text-sm">
             {notice?.ok
               ? notice.data?.auditWarning
-                ? `${notice.data.savedCount} records saved. Activity logging is temporarily unavailable; notify your administrator.`
-                : `${notice.data?.savedCount ?? 0} attendance records saved.`
+                ? `${notice.data.savedCount} records saved, ${notice.data.correctedCount} corrected. Activity logging is temporarily unavailable; notify your administrator.`
+                : `${notice.data?.savedCount ?? 0} attendance records saved; ${notice.data?.correctedCount ?? 0} correction${notice.data?.correctedCount === 1 ? "" : "s"} recorded in history.`
               : notice?.error?.message ?? ""}
           </p>
           <Button type="submit" disabled={isPending || students.length === 0 || markedCount === 0}>

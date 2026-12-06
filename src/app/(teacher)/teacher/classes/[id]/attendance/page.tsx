@@ -44,6 +44,7 @@ export default async function TeacherClassAttendanceRoute({ params, searchParams
         attendanceDate={attendance.date}
         students={attendance.students}
         records={attendance.records}
+        corrections={attendance.corrections}
       />
     </div>
   );

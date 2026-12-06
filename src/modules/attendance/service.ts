@@ -2,13 +2,24 @@ import { assertTeacherOwnsClassroom } from "@/modules/classroom-management/auth"
 import { fetchTeacherClassroomById } from "@/modules/classroom-management/db";
 import { assertStudentAccess } from "@/modules/student/auth";
 import { AppError } from "@/shared/errors/app-error";
+import { assertDistributedRateLimit } from "@/modules/authentication/rate-limit";
 import type { UserRole } from "@/shared/supabase/types";
-import { attendanceDateSchema } from "./schemas";
+import {
+  attendanceDateSchema,
+  attendanceReportFilterSchema,
+  type AttendanceReportFilters,
+} from "./schemas";
 import {
   listClassAttendance,
   listClassStudents,
+  listAttendanceCorrectionHistory,
+  listAttendanceReportRows,
+  listTeacherAttendanceClassrooms,
   listStudentAttendance,
   type AttendanceRecord,
+  type AttendanceCorrection,
+  type AttendanceReportRow,
+  type AttendanceReportClassroom,
   type AttendanceStudent,
   type StudentAttendanceRecord,
 } from "./db";
@@ -23,6 +34,7 @@ export async function getTeacherAttendance(
   date: string;
   students: AttendanceStudent[];
   records: AttendanceRecord[];
+  corrections: AttendanceCorrection[];
 }> {
   const date = attendanceDateSchema.parse(rawDate);
   const classroom = await fetchTeacherClassroomById(classroomId);
@@ -33,12 +45,71 @@ export async function getTeacherAttendance(
     listClassStudents(classroomId),
     listClassAttendance(classroomId, date),
   ]);
+  const corrections = await listAttendanceCorrectionHistory(records.map((record) => record.id));
   return {
     classroom: { id: classroom.id, name: classroom.name, teacher_id: classroom.teacher_id },
     date,
     students,
     records,
+    corrections,
   };
+}
+
+export interface TeacherAttendanceReport {
+  filters: AttendanceReportFilters;
+  classrooms: AttendanceReportClassroom[];
+  rows: AttendanceReportRow[];
+}
+
+async function loadTeacherAttendanceReport(
+  actorId: string,
+  classroomId: string | undefined,
+  fromDate: string,
+  toDate: string
+): Promise<TeacherAttendanceReport> {
+  const classrooms = await listTeacherAttendanceClassrooms(actorId);
+  const allowedIds = new Set(classrooms.map((classroom) => classroom.id));
+  if (classroomId && !allowedIds.has(classroomId)) {
+    throw new AppError("FORBIDDEN", "You can only report attendance from your own classes.");
+  }
+
+  const classroomIds = classroomId ? [classroomId] : classrooms.map((classroom) => classroom.id);
+  const rows = classroomIds.length > 0
+    ? await listAttendanceReportRows(classroomIds, fromDate, toDate)
+    : [];
+  return {
+    filters: { classroomId, fromDate, toDate },
+    classrooms,
+    rows,
+  };
+}
+
+export async function getTeacherAttendanceReport(
+  actorId: string,
+  actorRole: UserRole | null,
+  rawFilters: unknown
+): Promise<TeacherAttendanceReport> {
+  if (!actorRole) throw new AppError("UNAUTHORIZED", "Sign in to view attendance reports.");
+  if (actorRole !== "teacher") {
+    throw new AppError("FORBIDDEN", "Only teachers can access attendance reports.");
+  }
+
+  const parsed = attendanceReportFilterSchema.safeParse(rawFilters);
+  if (!parsed.success) {
+    throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Check the report filters.");
+  }
+
+  await assertDistributedRateLimit("teacher-attendance-report", actorId, {
+    maxAttempts: 60,
+    windowMs: 60_000,
+  });
+
+  return loadTeacherAttendanceReport(
+    actorId,
+    parsed.data.classroomId,
+    parsed.data.fromDate,
+    parsed.data.toDate
+  );
 }
 
 export async function getStudentAttendance(

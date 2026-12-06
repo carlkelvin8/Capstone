@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { assertTeacherOwnsClassroom } from "@/modules/classroom-management/auth";
 import { assertStudentAccess } from "@/modules/student/auth";
 import { assertAttendanceStudentsEnrolled } from "../service";
-import { attendanceDateSchema, getSchoolDate, saveAttendanceSchema } from "../schemas";
+import {
+  attendanceDateSchema,
+  attendanceReportFilterSchema,
+  getDefaultAttendanceReportRange,
+  getSchoolDate,
+  saveAttendanceSchema,
+} from "../schemas";
 
 const CLASS_ID = "55555555-5555-4555-8555-555555555501";
 const STUDENT_A = "11111111-1111-4111-8111-111111111103";
@@ -35,6 +41,27 @@ describe("attendance rules", () => {
     expect(saveAttendanceSchema.safeParse({ classroomId: CLASS_ID, attendanceDate: getSchoolDate(), entries: [entry, entry] }).success).toBe(false);
     expect(saveAttendanceSchema.safeParse({ classroomId: CLASS_ID, attendanceDate: getSchoolDate(), entries: [{ ...entry, note: "x".repeat(301) }] }).success).toBe(false);
     expect(saveAttendanceSchema.safeParse({ classroomId: CLASS_ID, attendanceDate: getSchoolDate(), entries: [{ ...entry, status: "unknown" }] }).success).toBe(false);
+  });
+
+  it("validates report date ranges and defaults to this Manila month", () => {
+    expect(getDefaultAttendanceReportRange(new Date("2026-12-06T16:30:00.000Z"))).toEqual({
+      fromDate: "2026-12-01",
+      toDate: "2026-12-07",
+    });
+    const schoolToday = getSchoolDate();
+    expect(attendanceReportFilterSchema.safeParse({
+      classroomId: "",
+      fromDate: `${schoolToday.slice(0, 7)}-01`,
+      toDate: schoolToday,
+    }).success).toBe(true);
+    expect(attendanceReportFilterSchema.safeParse({
+      fromDate: "2026-12-08",
+      toDate: "2026-12-07",
+    }).success).toBe(false);
+    expect(attendanceReportFilterSchema.safeParse({
+      fromDate: "2025-12-01",
+      toDate: "2026-12-07",
+    }).success).toBe(false);
   });
 
   it("limits attendance entries to enrolled students", () => {

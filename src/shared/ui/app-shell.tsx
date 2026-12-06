@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BookOpenCheck,
+  CalendarDays,
   ChevronDown,
   Compass,
   GraduationCap,
@@ -40,6 +41,7 @@ import {
 export type NavIconKey =
   | "overview"
   | "classes"
+  | "attendance"
   | "content"
   | "progress"
   | "users"
@@ -59,6 +61,8 @@ function renderNavIcon(icon?: NavIconKey) {
       return <LayoutDashboard className={cls} aria-hidden="true" />;
     case "classes":
       return <GraduationCap className={cls} aria-hidden="true" />;
+    case "attendance":
+      return <CalendarDays className={cls} aria-hidden="true" />;
     case "content":
       return <BookOpenCheck className={cls} aria-hidden="true" />;
     case "progress":

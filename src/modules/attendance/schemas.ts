@@ -20,6 +20,7 @@ export const attendanceEntrySchema = z.object({
   studentId: z.string().uuid(),
   status: attendanceStatusSchema,
   note: z.string().trim().max(300, "Notes must be 300 characters or fewer.").default(""),
+  correctionReason: z.string().trim().max(300, "Correction reasons must be 300 characters or fewer.").default(""),
 });
 
 export const saveAttendanceSchema = z.object({
@@ -40,6 +41,28 @@ export const saveAttendanceSchema = z.object({
   });
 });
 
+export const attendanceReportFilterSchema = z.object({
+  classroomId: z.preprocess((value) => value === "" ? undefined : value, z.string().uuid().optional()),
+  fromDate: attendanceDateSchema,
+  toDate: attendanceDateSchema,
+}).superRefine(({ fromDate, toDate }, ctx) => {
+  const from = Date.parse(`${fromDate}T00:00:00Z`);
+  const to = Date.parse(`${toDate}T00:00:00Z`);
+  if (from > to) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["fromDate"], message: "Start date must be on or before the end date." });
+  } else if (to - from > 366 * 24 * 60 * 60 * 1000) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["fromDate"], message: "Choose a date range of one year or less." });
+  }
+});
+
+export function getDefaultAttendanceReportRange(now = new Date()): {
+  fromDate: string;
+  toDate: string;
+} {
+  const toDate = getSchoolDate(now);
+  return { fromDate: `${toDate.slice(0, 7)}-01`, toDate };
+}
+
 export function getSchoolDate(now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Manila",
@@ -52,3 +75,4 @@ export function getSchoolDate(now = new Date()): string {
 export type AttendanceStatus = z.infer<typeof attendanceStatusSchema>;
 export type AttendanceEntryInput = z.infer<typeof attendanceEntrySchema>;
 export type SaveAttendanceInput = z.infer<typeof saveAttendanceSchema>;
+export type AttendanceReportFilters = z.infer<typeof attendanceReportFilterSchema>;

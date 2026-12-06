@@ -30,6 +30,7 @@ const VALID_TABLES = new Set([
   "classroom_enrollments",
   "classroom_assignments",
   "attendance_records",
+  "attendance_record_history",
   "learning_modules",
   "lessons",
   "content_versions",
@@ -105,6 +106,17 @@ const FOREIGN_KEY_MAP: Record<
     learning_module: { table: "learning_modules", fkCol: "module_id" },
     quest: { table: "quests", fkCol: "quest_id" },
     assessment: { table: "assessments", fkCol: "assessment_id" },
+  },
+  attendance_records: {
+    classroom: { table: "classrooms", fkCol: "classroom_id" },
+    student: { table: "profiles", fkCol: "student_id" },
+    marker: { table: "profiles", fkCol: "marked_by" },
+  },
+  attendance_record_history: {
+    attendance_record: { table: "attendance_records", fkCol: "attendance_record_id" },
+    classroom: { table: "classrooms", fkCol: "classroom_id" },
+    student: { table: "profiles", fkCol: "student_id" },
+    changer: { table: "profiles", fkCol: "changed_by" },
   },
   game_maps: {
     subject: { table: "subjects", fkCol: "subject_id" },
@@ -283,7 +295,7 @@ function enrichWithRelations(
 }
 
 type WhereFilter =
-  | { type: "compare"; col: string; val: unknown; op: ">=" | "<" }
+  | { type: "compare"; col: string; val: unknown; op: ">=" | "<=" | "<" }
   | { type: "eq"; col: string; val: unknown }
   | { type: "in"; col: string; vals: unknown[] }
   | { type: "ilike"; col: string; pattern: string }
@@ -369,6 +381,11 @@ class SqliteQueryBuilder {
 
   lt(col: string, val: unknown): this {
     this.filters.push({type: "compare", col, val, op: "<"});
+    return this;
+  }
+
+  lte(col: string, val: unknown): this {
+    this.filters.push({ type: "compare", col, val, op: "<=" });
     return this;
   }
 
@@ -585,7 +602,12 @@ class SqliteQueryBuilder {
             const conflictCols = this.upsertConflictCol
               .split(",")
               .map((c) => assertSafeIdent(c.trim()));
-            const updateCols = safeCols.filter((c) => !conflictCols.includes(c));
+            // PostgreSQL keeps defaulted IDs and creation timestamps from an
+            // inserted candidate out of an ON CONFLICT update. Mirror that
+            // behavior so a repeated upsert never replaces a record identity.
+            const updateCols = safeCols.filter(
+              (c) => !conflictCols.includes(c) && c !== "id" && c !== "created_at"
+            );
             const updateSql =
               updateCols.length > 0
                 ? `DO UPDATE SET ${updateCols.map((c) => `${c} = excluded.${c}`).join(", ")}`
