@@ -80,6 +80,7 @@ export async function getAuthorizedGameWorldPayload(
   const subj = world.subject as unknown as { name?: string } | null;
 
   return {
+    playerId: studentId,
     worldId: world.id,
     worldTitle: world.title,
     subjectName: subj?.name ?? "General Exploration",

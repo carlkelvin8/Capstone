@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { isSupabaseConfigured } from "@/shared/config/env";
+import { isSqliteMode, isSupabaseConfigured } from "@/shared/config/env";
 import { createSupabaseServerClient } from "@/shared/supabase/server";
+import { saveSqliteGameWorldState } from "@/shared/sqlite/game-world-state";
 import { getCurrentSession } from "@/modules/authentication/auth";
 import { assertStudentWorldAuthorized } from "@/modules/student/auth";
 import {
@@ -112,31 +113,31 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid state payload" }, { status: 400 });
   }
 
-  const authorized = await verifyStudentWorldAccessIfApplicable(
-    session.userId,
-    session.profile.role,
-    parsed.data.worldId
-  );
-  if (!authorized) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (isSqliteMode()) {
+    const { worldId, playerX, playerY, activeQuestId } = parsed.data;
+    try {
+      const result = saveSqliteGameWorldState(
+        session.userId, session.profile.role, worldId, playerX, playerY, activeQuestId ?? null,
+      );
+      if (result === "forbidden") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      if (result === "invalid-quest") return NextResponse.json({ error: "Invalid state payload" }, { status: 400 });
+      return NextResponse.json({ ok: true, persisted: true });
+    } catch {
+      return NextResponse.json({ error: "Failed to save state" }, { status: 500 });
+    }
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.from("student_world_states").upsert(
-    {
-      student_id: session.userId,
-      world_id: parsed.data.worldId,
-      player_x: parsed.data.playerX,
-      player_y: parsed.data.playerY,
-      active_quest_id: parsed.data.activeQuestId ?? null,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "student_id,world_id" }
-  );
-
-  if (error) {
-    return NextResponse.json({ error: "Failed to save state" }, { status: 500 });
+  const { data, error } = await supabase.rpc("save_game_world_state", {
+    p_world_id: parsed.data.worldId,
+    p_player_x: parsed.data.playerX,
+    p_player_y: parsed.data.playerY,
+    p_active_quest_id: parsed.data.activeQuestId ?? null,
+  });
+  if (error?.code === "22023") {
+    return NextResponse.json({ error: "Invalid state payload" }, { status: 400 });
   }
-
+  if (error) return NextResponse.json({ error: "Failed to save state" }, { status: 500 });
+  if (data !== true) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   return NextResponse.json({ ok: true, persisted: true });
 }

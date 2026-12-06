@@ -4,6 +4,7 @@ import type { StudentQuestRuntime } from "@/modules/quest-engine/types";
 export type WorldQuestPayload = StudentQuestRuntime;
 
 export interface AuthorizedGameWorldPayload {
+  playerId: string;
   worldId: string;
   worldTitle: string;
   subjectName: string;

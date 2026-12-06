@@ -135,9 +135,13 @@ describe("game-engine module", () => {
 
   it("saves and restores player world state", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Offline"));
-    const manager = new GameStateManager("world-123");
+    const manager = new GameStateManager("world-123", "student-123", {
+      playerX: 96,
+      playerY: 192,
+      activeQuestId: null,
+    });
 
-    await manager.save({
+    await manager.flush({
       playerX: 412,
       playerY: 192,
       activeQuestId: "quest-abc",
