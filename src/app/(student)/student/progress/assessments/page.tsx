@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/empty-state";
@@ -15,6 +16,7 @@ import { ASSESSMENTS_ROUTES } from "@/modules/assessments/routes";
 import { requireRole } from "@/modules/authentication/auth";
 import { StudentProgressSubNav } from "@/modules/student/components/StudentProgressSubNav";
 import { getStudentAssessmentHistoryList } from "@/modules/student/service";
+import { AppError } from "@/shared/errors/app-error";
 
 export default async function StudentAssessmentHistoryRoute({
   searchParams,
@@ -27,8 +29,11 @@ export default async function StudentAssessmentHistoryRoute({
   const history = await getStudentAssessmentHistoryList(
     session.userId,
     session.profile.role,
-    cursor,
-  );
+    query.cursor,
+  ).catch((error: unknown) => {
+    if (error instanceof AppError && error.code === "VALIDATION_ERROR") redirect("/student/progress/assessments");
+    throw error;
+  });
   const submissions = history.rows;
 
   return (
