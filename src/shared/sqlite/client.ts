@@ -29,6 +29,7 @@ const VALID_TABLES = new Set([
   "classrooms",
   "classroom_enrollments",
   "classroom_assignments",
+  "attendance_records",
   "learning_modules",
   "lessons",
   "content_versions",

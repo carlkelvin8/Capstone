@@ -63,6 +63,22 @@ export function getSqliteDb(): DatabaseSync {
     CREATE INDEX IF NOT EXISTS question_bank_author_filter ON question_bank(author_id, subject_id, difficulty);
     CREATE TABLE IF NOT EXISTS practice_sessions (id TEXT PRIMARY KEY, student_id TEXT NOT NULL REFERENCES profiles(id), mini_game_id TEXT NOT NULL REFERENCES mini_games(id), config_json TEXT NOT NULL, created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS quiz_blueprints (id TEXT PRIMARY KEY, assessment_id TEXT NOT NULL UNIQUE REFERENCES assessments(id), author_id TEXT NOT NULL REFERENCES profiles(id), question_ids TEXT NOT NULL, question_count INTEGER NOT NULL, created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS attendance_records (
+      id TEXT PRIMARY KEY,
+      classroom_id TEXT NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE,
+      student_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      attendance_date TEXT NOT NULL,
+      status TEXT NOT NULL CHECK(status IN ('present', 'late', 'absent', 'excused')),
+      note TEXT NOT NULL DEFAULT '' CHECK(length(note) <= 300),
+      marked_by TEXT NOT NULL REFERENCES profiles(id) ON DELETE RESTRICT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE(classroom_id, student_id, attendance_date)
+    );
+    CREATE INDEX IF NOT EXISTS attendance_class_date_idx
+      ON attendance_records(classroom_id, attendance_date, student_id);
+    CREATE INDEX IF NOT EXISTS attendance_student_date_idx
+      ON attendance_records(student_id, attendance_date DESC);
   `);
   seedLocalDevelopmentData(db);
   seedAdditionalWorldQuests(db);
@@ -158,6 +174,23 @@ function initializeSqliteSchema(db: DatabaseSync): void {
       enrolled_at TEXT NOT NULL,
       UNIQUE(classroom_id, student_id)
     );
+
+    CREATE TABLE IF NOT EXISTS attendance_records (
+      id TEXT PRIMARY KEY,
+      classroom_id TEXT NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE,
+      student_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      attendance_date TEXT NOT NULL,
+      status TEXT NOT NULL CHECK(status IN ('present', 'late', 'absent', 'excused')),
+      note TEXT NOT NULL DEFAULT '' CHECK(length(note) <= 300),
+      marked_by TEXT NOT NULL REFERENCES profiles(id) ON DELETE RESTRICT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE(classroom_id, student_id, attendance_date)
+    );
+    CREATE INDEX IF NOT EXISTS attendance_class_date_idx
+      ON attendance_records(classroom_id, attendance_date, student_id);
+    CREATE INDEX IF NOT EXISTS attendance_student_date_idx
+      ON attendance_records(student_id, attendance_date DESC);
 
     CREATE TABLE IF NOT EXISTS game_maps (
       id TEXT PRIMARY KEY,
