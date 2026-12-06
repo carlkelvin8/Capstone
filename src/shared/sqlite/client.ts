@@ -740,6 +740,112 @@ function executeLocalRpc(
   const db = getSqliteDb();
   const now = new Date().toISOString();
 
+  if (fnName === "get_curriculum_analytics") {
+    try {
+      const cutoff = new Date(Date.now() - 7 * 86_400_000).toISOString();
+      const rows = db.prepare(`
+        WITH scope_entities AS (
+          SELECT 'subject' AS category, id, name AS title FROM subjects
+          UNION ALL
+          SELECT 'unit', id, title FROM learning_modules
+          UNION ALL
+          SELECT 'boss', id, title || ' — ' || COALESCE(boss_name, 'Boss assessment') FROM assessments
+        ),
+        scope_assessments AS (
+          SELECT DISTINCT 'subject' AS category, s.id AS scope_id, q.assessment_id
+          FROM subjects s
+          JOIN learning_modules m ON m.subject_id = s.id
+          JOIN quests q ON q.learning_module_id = m.id
+          WHERE q.assessment_id IS NOT NULL
+          UNION
+          SELECT DISTINCT 'subject', s.id, q.assessment_id
+          FROM subjects s
+          JOIN game_maps gm ON gm.subject_id = s.id
+          JOIN quests q ON q.game_map_id = gm.id
+          WHERE q.assessment_id IS NOT NULL
+          UNION
+          SELECT DISTINCT 'subject', bc.subject_id, a.id
+          FROM boss_characters bc
+          JOIN assessments a ON a.boss_character_id = bc.id
+          WHERE bc.subject_id IS NOT NULL
+          UNION
+          SELECT DISTINCT 'unit', m.id, q.assessment_id
+          FROM learning_modules m
+          JOIN quests q ON q.learning_module_id = m.id
+          WHERE q.assessment_id IS NOT NULL
+          UNION
+          SELECT 'boss', a.id, a.id FROM assessments a
+        ),
+        attempt_metrics AS (
+          SELECT sa.category, sa.scope_id, COUNT(*) AS attempts,
+            SUM(CASE WHEN sub.passed = 0 THEN 1 ELSE 0 END) AS failed
+          FROM scope_assessments sa
+          JOIN assessment_submissions sub ON sub.assessment_id = sa.assessment_id
+          GROUP BY sa.category, sa.scope_id
+        ),
+        session_metrics AS (
+          SELECT sa.category, sa.scope_id,
+            SUM(CASE WHEN sess.status = 'abandoned'
+              OR (sess.status = 'in_progress' AND sess.started_at <= ?) THEN 1 ELSE 0 END) AS dropoff
+          FROM scope_assessments sa
+          JOIN assessment_sessions sess ON sess.assessment_id = sa.assessment_id
+          GROUP BY sa.category, sa.scope_id
+        ),
+        learners AS (
+          SELECT DISTINCT sa.category, sa.scope_id, sub.student_id
+          FROM scope_assessments sa
+          JOIN assessment_submissions sub ON sub.assessment_id = sa.assessment_id
+          UNION
+          SELECT DISTINCT sa.category, sa.scope_id, sess.student_id
+          FROM scope_assessments sa
+          JOIN assessment_sessions sess ON sess.assessment_id = sa.assessment_id
+        ),
+        scope_sizes AS (
+          SELECT category, scope_id, COUNT(DISTINCT assessment_id) AS assessment_count
+          FROM scope_assessments GROUP BY category, scope_id
+        ),
+        passed_by_learner AS (
+          SELECT sa.category, sa.scope_id, sub.student_id,
+            COUNT(DISTINCT sub.assessment_id) AS passed_assessment_count
+          FROM scope_assessments sa
+          JOIN assessment_submissions sub ON sub.assessment_id = sa.assessment_id
+          WHERE sub.passed = 1
+          GROUP BY sa.category, sa.scope_id, sub.student_id
+        ),
+        learner_metrics AS (
+          SELECT l.category, l.scope_id, COUNT(*) AS learners,
+            SUM(CASE WHEN ss.assessment_count > 0
+              AND COALESCE(p.passed_assessment_count, 0) = ss.assessment_count THEN 1 ELSE 0 END) AS mastered
+          FROM learners l
+          JOIN scope_sizes ss ON ss.category = l.category AND ss.scope_id = l.scope_id
+          LEFT JOIN passed_by_learner p
+            ON p.category = l.category AND p.scope_id = l.scope_id AND p.student_id = l.student_id
+          GROUP BY l.category, l.scope_id
+        )
+        SELECT e.category, e.id, e.title,
+          COALESCE(a.attempts, 0) AS attempts,
+          COALESCE(a.failed, 0) AS failed,
+          CASE WHEN COALESCE(a.attempts, 0) = 0 THEN NULL
+            ELSE CAST(ROUND(100.0 * a.failed / a.attempts) AS INTEGER) END AS failure_rate,
+          COALESCE(l.learners, 0) AS learners,
+          COALESCE(l.mastered, 0) AS mastered,
+          CASE WHEN COALESCE(l.learners, 0) = 0 THEN NULL
+            ELSE CAST(ROUND(100.0 * l.mastered / l.learners) AS INTEGER) END AS mastery_rate,
+          COALESCE(sm.dropoff, 0) AS dropoff
+        FROM scope_entities e
+        LEFT JOIN attempt_metrics a ON a.category = e.category AND a.scope_id = e.id
+        LEFT JOIN learner_metrics l ON l.category = e.category AND l.scope_id = e.id
+        LEFT JOIN session_metrics sm ON sm.category = e.category AND sm.scope_id = e.id
+      `).all(cutoff);
+      return { data: rows, error: null };
+    } catch (err) {
+      return {
+        data: null,
+        error: { message: err instanceof Error ? err.message : "Curriculum analytics query failed." },
+      };
+    }
+  }
+
   if (fnName === "grant_verified_gamification_reward") {
     const studentId = String(args.p_student_id ?? "");
     const sourceType = String(args.p_source_type ?? "");
