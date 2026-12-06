@@ -1,5 +1,6 @@
 import { AppError } from "@/shared/errors/app-error";
 import { createSupabaseServerClient } from "@/shared/supabase/server";
+import { decodeKeysetCursor, encodeKeysetCursor } from "@/shared/utils/keyset-cursor";
 import type { AttendanceStatus } from "./schemas";
 
 export interface AttendanceStudent {
@@ -96,6 +97,20 @@ export interface AttendanceReportRow extends AttendanceRecord {
 export interface StudentAttendanceRecord extends Omit<AttendanceRecord, "correction_reason"> {
   classroom_name: string;
   subject_name: string;
+}
+
+export interface AttendanceSummary {
+  recordCount: number;
+  presentCount: number;
+  lateCount: number;
+  absentCount: number;
+  excusedCount: number;
+}
+
+export interface AttendancePage<T> {
+  rows: T[];
+  summary: AttendanceSummary;
+  nextCursor: string | null;
 }
 
 export interface AttendanceReportClassroom {
@@ -200,90 +215,68 @@ export async function listAttendanceCorrectionHistory(
   return result.sort((left, right) => right.changed_at.localeCompare(left.changed_at));
 }
 
-async function listAttendanceReportCorrectionHistory(
-  classroomIds: string[],
-  fromDate: string,
-  toDate: string
-): Promise<AttendanceCorrection[]> {
-  const db = await createSupabaseServerClient();
-  const result: AttendanceCorrection[] = [];
-  const pageSize = 500;
-  const maxCorrections = 50_000;
-  for (const batch of chunkValues(classroomIds, 100)) {
-    for (let from = 0; ; from += pageSize) {
-      const { data, error } = await db
-        .from("attendance_record_history")
-        .select("id, attendance_record_id, classroom_id, student_id, attendance_date, from_status, to_status, from_note, to_note, correction_reason, changed_by, changed_by_name, changed_at")
-        .in("classroom_id", batch)
-        .gte("attendance_date", fromDate)
-        .lte("attendance_date", toDate)
-        .order("changed_at", { ascending: false })
-        .order("id", { ascending: true })
-        .range(from, from + pageSize - 1);
-      if (error) throw new AppError("DATABASE_ERROR", "Could not load attendance correction history for this report.");
-      const page = (data ?? []) as AttendanceCorrection[];
-      result.push(...page);
-      if (result.length > maxCorrections) {
-        throw new AppError("VALIDATION_ERROR", "This report contains more than 50,000 corrections. Choose one class or a shorter date range.");
-      }
-      if (page.length < pageSize) break;
-    }
-  }
-
-  return result;
-}
-
 export async function listAttendanceReportRows(
   classroomIds: string[],
   fromDate: string,
-  toDate: string
-): Promise<AttendanceReportRow[]> {
-  if (classroomIds.length === 0) return [];
-  const maxReportRows = 20_000;
+  toDate: string,
+  rawCursor: string | undefined,
+  pageSize: number
+): Promise<AttendancePage<AttendanceReportRow>> {
+  const limit = Math.min(Math.max(1, Math.floor(pageSize)), 100);
+  const summary = await getAttendanceReportSummary(classroomIds, fromDate, toDate);
+  if (classroomIds.length === 0) return { rows: [], summary, nextCursor: null };
+
+  const cursor = decodeKeysetCursor(rawCursor);
+  if (cursor && !isAttendanceDate(cursor.sortValue)) {
+    throw new AppError("VALIDATION_ERROR", "The attendance page cursor is invalid. Restart from the first page.");
+  }
   const db = await createSupabaseServerClient();
-  const records: AttendanceRecord[] = [];
-  const pageSize = 500;
-  for (const batch of chunkValues(classroomIds, 100)) {
-    for (let from = 0; ; from += pageSize) {
-      const { data, error } = await db
-        .from("attendance_records")
-        .select("id, classroom_id, student_id, attendance_date, status, note, marked_by, correction_reason, created_at, updated_at")
-        .in("classroom_id", batch)
-        .gte("attendance_date", fromDate)
-        .lte("attendance_date", toDate)
-        .order("attendance_date", { ascending: false })
-        .order("classroom_id", { ascending: true })
-        .order("student_id", { ascending: true })
-        .range(from, from + pageSize - 1);
-      if (error) throw new AppError("DATABASE_ERROR", "Could not load attendance report.");
-      const page = (data ?? []) as AttendanceRecord[];
-      records.push(...page);
-      if (records.length > maxReportRows) {
-        throw new AppError("VALIDATION_ERROR", "This report contains more than 20,000 records. Choose one class or a shorter date range.");
-      }
-      if (page.length < pageSize) break;
-    }
+  const recordBatches = chunkValues(classroomIds, 100);
+  const batchRows: AttendanceRecord[][] = [];
+  for (let index = 0; index < recordBatches.length; index += 5) {
+    const rows = await Promise.all(recordBatches.slice(index, index + 5).map((batch) =>
+      fetchAttendanceReportRecords(db, batch, fromDate, toDate, cursor, limit + 1)
+    ));
+    batchRows.push(...rows);
   }
-  if (records.length === 0) return [];
+  const records = batchRows.flat().sort(compareAttendanceRecords).slice(0, limit + 1);
+  const hasMore = records.length > limit;
+  const visibleRecords = records.slice(0, limit);
+  if (visibleRecords.length === 0) return { rows: [], summary, nextCursor: null };
 
-  records.sort((left, right) => right.attendance_date.localeCompare(left.attendance_date)
-    || left.classroom_id.localeCompare(right.classroom_id)
-    || left.student_id.localeCompare(right.student_id));
-  const profileIds = [...new Set(records.flatMap((record) => [record.student_id, record.marked_by]))];
-  const [profileNames, classrooms, history] = await Promise.all([
+  const profileIds = [...new Set(visibleRecords.flatMap((record) => [record.student_id, record.marked_by]))];
+  const pageClassroomIds = [...new Set(visibleRecords.map((record) => record.classroom_id))];
+  const [profileNames, classrooms, historyResult] = await Promise.all([
     listAttendanceReportProfileNames(db, profileIds),
-    listAttendanceReportClassrooms(db, classroomIds),
-    listAttendanceReportCorrectionHistory(classroomIds, fromDate, toDate),
+    listAttendanceReportClassrooms(db, pageClassroomIds),
+    db.rpc("get_attendance_correction_summary", { p_record_ids: visibleRecords.map((record) => record.id) }),
   ]);
-  const historyByRecord = new Map<string, AttendanceCorrection[]>();
-  for (const correction of history) {
-    const entries = historyByRecord.get(correction.attendance_record_id) ?? [];
-    entries.push(correction);
-    historyByRecord.set(correction.attendance_record_id, entries);
+  if (historyResult.error) throw new AppError("DATABASE_ERROR", "Could not load attendance correction summaries.");
+  const historyByRecord = new Map<string, { count: number; correction: AttendanceCorrection }>();
+  for (const row of (historyResult.data ?? []) as Array<Record<string, unknown>>) {
+    const attendanceRecordId = String(row.attendance_record_id);
+    historyByRecord.set(attendanceRecordId, {
+      count: Number(row.correction_count ?? 0),
+      correction: {
+        id: String(row.id),
+        attendance_record_id: attendanceRecordId,
+        classroom_id: String(row.classroom_id),
+        student_id: String(row.student_id),
+        attendance_date: String(row.attendance_date),
+        from_status: row.from_status as AttendanceStatus,
+        to_status: row.to_status as AttendanceStatus,
+        from_note: String(row.from_note ?? ""),
+        to_note: String(row.to_note ?? ""),
+        correction_reason: String(row.correction_reason ?? ""),
+        changed_by: String(row.changed_by),
+        changed_by_name: String(row.changed_by_name ?? "Teacher"),
+        changed_at: String(row.changed_at),
+      },
+    });
   }
 
-  return records.map((record) => {
-    const corrections = historyByRecord.get(record.id) ?? [];
+  const rows = visibleRecords.map((record) => {
+    const correction = historyByRecord.get(record.id);
     const classroom = classrooms.get(record.classroom_id);
     return {
       ...record,
@@ -291,30 +284,141 @@ export async function listAttendanceReportRows(
       subject_name: classroom?.subject ?? "Class",
       student_name: profileNames.get(record.student_id) ?? "Student",
       marked_by_name: profileNames.get(record.marked_by) ?? "Teacher",
-      correction_count: corrections.length,
-      last_correction: corrections[0] ?? null,
+      correction_count: correction?.count ?? 0,
+      last_correction: correction?.correction ?? null,
     };
   });
+  const lastRecord = visibleRecords.at(-1);
+  return {
+    rows,
+    summary,
+    nextCursor: hasMore && lastRecord
+      ? encodeKeysetCursor({ sortValue: lastRecord.attendance_date, id: lastRecord.id })
+      : null,
+  };
 }
 
-export async function listStudentAttendance(studentId: string): Promise<StudentAttendanceRecord[]> {
-  const db = await createSupabaseServerClient();
-  const records: Array<Omit<AttendanceRecord, "correction_reason">> = [];
-  const pageSize = 500;
-  for (let from = 0; ; from += pageSize) {
-    const { data, error } = await db
-      .from("attendance_records")
-      .select("id, classroom_id, student_id, attendance_date, status, note, marked_by, created_at, updated_at")
-      .eq("student_id", studentId)
-      .order("attendance_date", { ascending: false })
-      .range(from, from + pageSize - 1);
-    if (error) throw new AppError("DATABASE_ERROR", "Could not load your attendance history.");
-    const page = (data ?? []) as Array<Omit<AttendanceRecord, "correction_reason">>;
-    records.push(...page);
-    if (page.length < pageSize) break;
+function isAttendanceDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function compareAttendanceRecords(left: AttendanceRecord, right: AttendanceRecord): number {
+  return right.attendance_date.localeCompare(left.attendance_date) || right.id.localeCompare(left.id);
+}
+
+async function fetchAttendanceReportRecords(
+  db: AttendanceDatabase,
+  classroomIds: string[],
+  fromDate: string,
+  toDate: string,
+  cursor: { sortValue: string; id: string } | null,
+  limit: number
+): Promise<AttendanceRecord[]> {
+  const columns = "id, classroom_id, student_id, attendance_date, status, note, marked_by, correction_reason, created_at, updated_at";
+  if (!cursor) {
+    const { data, error } = await db.from("attendance_records")
+      .select(columns).in("classroom_id", classroomIds)
+      .gte("attendance_date", fromDate).lte("attendance_date", toDate)
+      .order("attendance_date", { ascending: false }).order("id", { ascending: false }).limit(limit);
+    if (error) throw new AppError("DATABASE_ERROR", "Could not load attendance report records.");
+    return (data ?? []) as AttendanceRecord[];
   }
-  const classroomIds = [...new Set(records.map((record) => record.classroom_id))];
-  if (classroomIds.length === 0) return [];
+
+  const sameDay = await db.from("attendance_records")
+    .select(columns).in("classroom_id", classroomIds)
+    .eq("attendance_date", cursor.sortValue).gte("attendance_date", fromDate).lte("attendance_date", toDate)
+    .lt("id", cursor.id).order("id", { ascending: false }).limit(limit);
+  if (sameDay.error) throw new AppError("DATABASE_ERROR", "Could not load attendance report records.");
+  const sameDayRows = (sameDay.data ?? []) as AttendanceRecord[];
+  if (sameDayRows.length >= limit || cursor.sortValue <= fromDate) return sameDayRows;
+
+  const older = await db.from("attendance_records")
+    .select(columns).in("classroom_id", classroomIds)
+    .gte("attendance_date", fromDate).lt("attendance_date", cursor.sortValue).lte("attendance_date", toDate)
+    .order("attendance_date", { ascending: false }).order("id", { ascending: false })
+    .limit(limit - sameDayRows.length);
+  if (older.error) throw new AppError("DATABASE_ERROR", "Could not load attendance report records.");
+  return [...sameDayRows, ...((older.data ?? []) as AttendanceRecord[])];
+}
+
+async function getAttendanceReportSummary(
+  classroomIds: string[],
+  fromDate: string,
+  toDate: string
+): Promise<AttendanceSummary> {
+  if (classroomIds.length === 0) {
+    return { recordCount: 0, presentCount: 0, lateCount: 0, absentCount: 0, excusedCount: 0 };
+  }
+  const db = await createSupabaseServerClient();
+  const { data, error } = await db.rpc("get_attendance_report_summary", {
+    p_classroom_ids: classroomIds,
+    p_from_date: fromDate,
+    p_to_date: toDate,
+  });
+  if (error) throw new AppError("DATABASE_ERROR", "Could not load attendance report summary.");
+  const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null;
+  return {
+    recordCount: Number(row?.record_count ?? 0),
+    presentCount: Number(row?.present_count ?? 0),
+    lateCount: Number(row?.late_count ?? 0),
+    absentCount: Number(row?.absent_count ?? 0),
+    excusedCount: Number(row?.excused_count ?? 0),
+  };
+}
+
+export async function listStudentAttendance(
+  studentId: string,
+  rawCursor: string | undefined,
+  pageSize = 50
+): Promise<AttendancePage<StudentAttendanceRecord>> {
+  const db = await createSupabaseServerClient();
+  const limit = Math.min(Math.max(1, Math.floor(pageSize)), 100);
+  const summaryData = await db.rpc("get_student_attendance_summary", { p_student_id: studentId });
+  if (summaryData.error) throw new AppError("DATABASE_ERROR", "Could not load your attendance summary.");
+  const summaryRow = (Array.isArray(summaryData.data) ? summaryData.data[0] : summaryData.data) as Record<string, unknown> | null;
+  const summary: AttendanceSummary = {
+    recordCount: Number(summaryRow?.record_count ?? 0),
+    presentCount: Number(summaryRow?.present_count ?? 0),
+    lateCount: Number(summaryRow?.late_count ?? 0),
+    absentCount: Number(summaryRow?.absent_count ?? 0),
+    excusedCount: Number(summaryRow?.excused_count ?? 0),
+  };
+
+  const cursor = decodeKeysetCursor(rawCursor);
+  if (cursor && !isAttendanceDate(cursor.sortValue)) {
+    throw new AppError("VALIDATION_ERROR", "The attendance page cursor is invalid. Restart from the first page.");
+  }
+  const columns = "id, classroom_id, student_id, attendance_date, status, note, marked_by, created_at, updated_at";
+  let records: Array<Omit<AttendanceRecord, "correction_reason">>;
+  if (!cursor) {
+    const { data, error } = await db.from("attendance_records").select(columns)
+      .eq("student_id", studentId)
+      .order("attendance_date", { ascending: false }).order("id", { ascending: false })
+      .limit(limit + 1);
+    if (error) throw new AppError("DATABASE_ERROR", "Could not load your attendance history.");
+    records = (data ?? []) as Array<Omit<AttendanceRecord, "correction_reason">>;
+  } else {
+    const sameDay = await db.from("attendance_records").select(columns)
+      .eq("student_id", studentId).eq("attendance_date", cursor.sortValue).lt("id", cursor.id)
+      .order("id", { ascending: false }).limit(limit + 1);
+    if (sameDay.error) throw new AppError("DATABASE_ERROR", "Could not load your attendance history.");
+    records = (sameDay.data ?? []) as Array<Omit<AttendanceRecord, "correction_reason">>;
+    if (records.length <= limit) {
+      const remaining = limit + 1 - records.length;
+      const older = await db.from("attendance_records").select(columns)
+        .eq("student_id", studentId).lt("attendance_date", cursor.sortValue)
+        .order("attendance_date", { ascending: false }).order("id", { ascending: false })
+        .limit(remaining);
+      if (older.error) throw new AppError("DATABASE_ERROR", "Could not load your attendance history.");
+      records = [...records, ...((older.data ?? []) as Array<Omit<AttendanceRecord, "correction_reason">>)];
+    }
+  }
+  const hasMore = records.length > limit;
+  const visibleRecords = records.slice(0, limit);
+  const classroomIds = [...new Set(visibleRecords.map((record) => record.classroom_id))];
+  if (classroomIds.length === 0) return { rows: [], summary, nextCursor: null };
 
   const { data: classrooms, error: classroomsError } = await db
     .from("classrooms")
@@ -329,9 +433,17 @@ export async function listStudentAttendance(studentId: string): Promise<StudentA
     })
   );
 
-  return records.map((record) => ({
+  const rows = visibleRecords.map((record) => ({
     ...record,
     classroom_name: byId.get(record.classroom_id)?.name ?? "Class",
     subject_name: byId.get(record.classroom_id)?.subject ?? "Class",
   }));
+  const lastRecord = visibleRecords.at(-1);
+  return {
+    rows,
+    summary,
+    nextCursor: hasMore && lastRecord
+      ? encodeKeysetCursor({ sortValue: lastRecord.attendance_date, id: lastRecord.id })
+      : null,
+  };
 }

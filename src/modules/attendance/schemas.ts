@@ -55,6 +55,8 @@ export const attendanceReportFilterSchema = z.object({
   }
 });
 
+export const attendanceReportCursorSchema = z.string().min(1).max(256).optional();
+
 export function getDefaultAttendanceReportRange(now = new Date()): {
   fromDate: string;
   toDate: string;

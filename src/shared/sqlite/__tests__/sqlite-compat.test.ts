@@ -237,6 +237,33 @@ describe("SQLite Local Compatibility Layer", () => {
       changed_by_name: "Ms. Elena Reyes",
     }]);
 
+    const reportSummary = await client.rpc("get_attendance_report_summary", {
+      p_classroom_ids: [record.classroom_id],
+      p_from_date: record.attendance_date,
+      p_to_date: record.attendance_date,
+    });
+    expect(reportSummary.error).toBeNull();
+    expect(reportSummary.data).toMatchObject([{
+      record_count: 1,
+      present_count: 1,
+      late_count: 0,
+      absent_count: 0,
+      excused_count: 0,
+    }]);
+
+    const correctionSummary = await client.rpc("get_attendance_correction_summary", {
+      p_record_ids: [record.id],
+    });
+    expect(correctionSummary.error).toBeNull();
+    expect(correctionSummary.data).toMatchObject([{
+      attendance_record_id: record.id,
+      correction_count: 1,
+      from_status: "absent",
+      to_status: "present",
+      correction_reason: "Student was present; original mark was entered in error.",
+      changed_by_name: "Ms. Elena Reyes",
+    }]);
+
     await client.from("attendance_records").delete().eq("id", record.id);
   });
 });

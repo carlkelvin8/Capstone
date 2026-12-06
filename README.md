@@ -64,6 +64,16 @@ The shared limiter uses an atomic Redis script and hashed identifiers; unavailab
 incomplete shared configuration blocks the auth action instead of bypassing the limit.
 No Redis service is provisioned by the application.
 
+## Attendance CSV exports
+
+The teacher attendance report uses database keyset pagination and database-computed
+summary counts. In Supabase deployments, CSV exports are queued and written to a
+private `attendance-exports` bucket in 500-row chunks. Configure `CRON_SECRET` in
+Vercel so the scheduled `/api/cron/attendance-exports` worker can process jobs;
+Vercel Cron invokes production deployments, and a schedule every minute requires a
+plan that supports per-minute cron precision. Export files expire after 24 hours.
+SQLite development mode generates the same CSV directly for local data.
+
 Unsaved editor navigation uses the browser Navigation API to cancel history traversal
 before the URL changes when supported. Internal links, explicit sign-out, and browser
 reload/close also have guards. Browsers without the Navigation API cannot cancel same-document

@@ -1,8 +1,12 @@
 import { CalendarCheck2, CalendarDays, CircleHelp, Clock3, XCircle } from "lucide-react";
 import type { StudentAttendanceRecord } from "../db";
+import type { AttendancePage } from "../db";
+import Link from "next/link";
+import { Button } from "@/shared/ui/button";
 
 interface StudentAttendanceOverviewProps {
-  records: StudentAttendanceRecord[];
+  page: AttendancePage<StudentAttendanceRecord>;
+  cursor?: string;
 }
 
 const STATUS_STYLE = {
@@ -19,11 +23,14 @@ function displayDate(value: string): string {
   }).format(new Date(`${value}T12:00:00+08:00`));
 }
 
-export function StudentAttendanceOverview({ records }: StudentAttendanceOverviewProps) {
-  const counts = records.reduce(
-    (result, record) => ({ ...result, [record.status]: result[record.status] + 1 }),
-    { present: 0, late: 0, absent: 0, excused: 0 }
-  );
+export function StudentAttendanceOverview({ page, cursor }: StudentAttendanceOverviewProps) {
+  const { rows: records, summary } = page;
+  const counts = {
+    present: summary.presentCount,
+    late: summary.lateCount,
+    absent: summary.absentCount,
+    excused: summary.excusedCount,
+  };
   const countedDays = counts.present + counts.late + counts.absent;
   const attendanceRate = countedDays > 0
     ? Math.round(((counts.present + counts.late) / countedDays) * 100)
@@ -36,14 +43,19 @@ export function StudentAttendanceOverview({ records }: StudentAttendanceOverview
         <SummaryCard label="Present" value={String(counts.present)} detail="Class sessions marked present" icon={<CalendarDays className="h-4 w-4" aria-hidden="true" />} />
         <SummaryCard label="Late" value={String(counts.late)} detail="Class sessions marked late" icon={<Clock3 className="h-4 w-4" aria-hidden="true" />} />
         <SummaryCard label="Absent" value={String(counts.absent)} detail={`${counts.excused} excused ${counts.excused === 1 ? "session" : "sessions"} excluded from rate`} icon={<XCircle className="h-4 w-4" aria-hidden="true" />} />
-      </section>
+        </section>
 
       <section className="overflow-hidden rounded-xl border bg-card">
         <div className="border-b p-4 sm:p-5">
           <h2 className="font-semibold">Attendance history</h2>
           <p className="mt-1 text-sm text-muted-foreground">Records your teachers have submitted for your classes.</p>
         </div>
-        {records.length === 0 ? (
+        {records.length === 0 && cursor ? (
+          <div className="flex flex-col items-center px-5 py-12 text-center">
+            <p className="font-medium">No more attendance records</p>
+            <Button asChild variant="outline" size="sm" className="mt-3"><Link href="/student/attendance">Return to first page</Link></Button>
+          </div>
+        ) : records.length === 0 ? (
           <div className="flex flex-col items-center px-5 py-12 text-center">
             <span className="mb-3 grid h-11 w-11 place-items-center rounded-full bg-muted text-muted-foreground"><CircleHelp className="h-5 w-5" aria-hidden="true" /></span>
             <p className="font-medium">No attendance records yet</p>
@@ -69,6 +81,13 @@ export function StudentAttendanceOverview({ records }: StudentAttendanceOverview
           </div>
         )}
         <p className="border-t px-4 py-3 text-xs text-muted-foreground sm:px-5">Each record represents one class session. Attendance rate excludes excused sessions and includes only records your teachers have submitted.</p>
+        {cursor || page.nextCursor ? (
+          <nav aria-label="Attendance history pages" className="flex items-center justify-between gap-3 border-t p-4">
+            {cursor ? <Button asChild variant="outline" size="sm"><Link href="/student/attendance">First page</Link></Button> : <span />}
+            <p className="text-sm text-muted-foreground">Showing {records.length} of {summary.recordCount.toLocaleString()} records</p>
+            {page.nextCursor ? <Button asChild variant="outline" size="sm"><Link href={`/student/attendance?cursor=${encodeURIComponent(page.nextCursor)}`}>Next</Link></Button> : <span />}
+          </nav>
+        ) : null}
       </section>
     </div>
   );

@@ -7,6 +7,7 @@ import { assertDistributedRateLimit } from "@/modules/authentication/rate-limit"
 import type { UserRole } from "@/shared/supabase/types";
 import {
   attendanceDateSchema,
+  attendanceReportCursorSchema,
   attendanceReportFilterSchema,
   type AttendanceReportFilters,
 } from "./schemas";
@@ -20,6 +21,8 @@ import {
   type AttendanceRecord,
   type AttendanceCorrection,
   type AttendanceReportRow,
+  type AttendancePage,
+  type AttendanceSummary,
   type AttendanceReportClassroom,
   type AttendanceStudent,
   type StudentAttendanceRecord,
@@ -60,6 +63,8 @@ export interface TeacherAttendanceReport {
   filters: AttendanceReportFilters;
   classrooms: AttendanceReportClassroom[];
   rows: AttendanceReportRow[];
+  summary: AttendanceSummary;
+  nextCursor: string | null;
 }
 
 // React's request-scoped cache deduplicates identical report reads during a
@@ -68,7 +73,8 @@ const loadTeacherAttendanceReport = cache(async (
   actorId: string,
   classroomId: string | undefined,
   fromDate: string,
-  toDate: string
+  toDate: string,
+  cursor: string | undefined
 ): Promise<TeacherAttendanceReport> => {
   const classrooms = await listTeacherAttendanceClassrooms(actorId);
   const allowedIds = new Set(classrooms.map((classroom) => classroom.id));
@@ -77,20 +83,27 @@ const loadTeacherAttendanceReport = cache(async (
   }
 
   const classroomIds = classroomId ? [classroomId] : classrooms.map((classroom) => classroom.id);
-  const rows = classroomIds.length > 0
-    ? await listAttendanceReportRows(classroomIds, fromDate, toDate)
-    : [];
+  const page = classroomIds.length > 0
+    ? await listAttendanceReportRows(classroomIds, fromDate, toDate, cursor, 50)
+    : {
+        rows: [],
+        summary: { recordCount: 0, presentCount: 0, lateCount: 0, absentCount: 0, excusedCount: 0 },
+        nextCursor: null,
+      };
   return {
     filters: { classroomId, fromDate, toDate },
     classrooms,
-    rows,
+    rows: page.rows,
+    summary: page.summary,
+    nextCursor: page.nextCursor,
   };
 });
 
 export async function getTeacherAttendanceReport(
   actorId: string,
   actorRole: UserRole | null,
-  rawFilters: unknown
+  rawFilters: unknown,
+  rawCursor?: unknown
 ): Promise<TeacherAttendanceReport> {
   if (!actorRole) throw new AppError("UNAUTHORIZED", "Sign in to view attendance reports.");
   if (actorRole !== "teacher") {
@@ -100,6 +113,13 @@ export async function getTeacherAttendanceReport(
   const parsed = attendanceReportFilterSchema.safeParse(rawFilters);
   if (!parsed.success) {
     throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Check the report filters.");
+  }
+  if (Array.isArray(rawCursor)) {
+    throw new AppError("VALIDATION_ERROR", "The report page cursor can only be provided once.");
+  }
+  const parsedCursor = attendanceReportCursorSchema.safeParse(rawCursor);
+  if (!parsedCursor.success) {
+    throw new AppError("VALIDATION_ERROR", "The report page cursor is invalid. Restart from the first page.");
   }
 
   await assertDistributedRateLimit("teacher-attendance-report", actorId, {
@@ -111,16 +131,22 @@ export async function getTeacherAttendanceReport(
     actorId,
     parsed.data.classroomId,
     parsed.data.fromDate,
-    parsed.data.toDate
+    parsed.data.toDate,
+    parsedCursor.data
   );
 }
 
 export async function getStudentAttendance(
   studentId: string,
-  role: UserRole | null
-): Promise<StudentAttendanceRecord[]> {
+  role: UserRole | null,
+  rawCursor?: unknown
+): Promise<AttendancePage<StudentAttendanceRecord>> {
   assertStudentAccess(role);
-  return listStudentAttendance(studentId);
+  const parsedCursor = attendanceReportCursorSchema.safeParse(rawCursor);
+  if (!parsedCursor.success) {
+    throw new AppError("VALIDATION_ERROR", "The attendance page cursor is invalid. Restart from the first page.");
+  }
+  return listStudentAttendance(studentId, parsedCursor.data);
 }
 
 export function assertAttendanceStudentsEnrolled(

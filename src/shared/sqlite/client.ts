@@ -740,6 +740,77 @@ function executeLocalRpc(
   const db = getSqliteDb();
   const now = new Date().toISOString();
 
+  if (fnName === "get_attendance_report_summary") {
+    const classroomIds = Array.isArray(args.p_classroom_ids)
+      ? args.p_classroom_ids.map(String)
+      : [];
+    if (classroomIds.length === 0) {
+      return { data: [{ record_count: 0, present_count: 0, late_count: 0, absent_count: 0, excused_count: 0 }], error: null };
+    }
+    try {
+      const marks = classroomIds.map(() => "?").join(", ");
+      const row = db.prepare(`
+        SELECT COUNT(*) AS record_count,
+          SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present_count,
+          SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late_count,
+          SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent_count,
+          SUM(CASE WHEN status = 'excused' THEN 1 ELSE 0 END) AS excused_count
+        FROM attendance_records
+        WHERE classroom_id IN (${marks}) AND attendance_date BETWEEN ? AND ?
+      `).get(...classroomIds, String(args.p_from_date ?? ""), String(args.p_to_date ?? ""));
+      return { data: [row], error: null };
+    } catch (err) {
+      return { data: null, error: { message: err instanceof Error ? err.message : "Attendance summary query failed." } };
+    }
+  }
+
+  if (fnName === "get_student_attendance_summary") {
+    try {
+      const row = db.prepare(`
+        SELECT COUNT(*) AS record_count,
+          SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present_count,
+          SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late_count,
+          SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent_count,
+          SUM(CASE WHEN status = 'excused' THEN 1 ELSE 0 END) AS excused_count
+        FROM attendance_records WHERE student_id = ?
+      `).get(String(args.p_student_id ?? ""));
+      return { data: [row], error: null };
+    } catch (err) {
+      return { data: null, error: { message: err instanceof Error ? err.message : "Attendance summary query failed." } };
+    }
+  }
+
+  if (fnName === "get_attendance_correction_summary") {
+    const recordIds = Array.isArray(args.p_record_ids) ? args.p_record_ids.map(String) : [];
+    if (recordIds.length === 0) return { data: [], error: null };
+    try {
+      const marks = recordIds.map(() => "?").join(", ");
+      const rows = db.prepare(`
+        WITH counts AS (
+          SELECT attendance_record_id, COUNT(*) AS correction_count
+          FROM attendance_record_history
+          WHERE attendance_record_id IN (${marks})
+          GROUP BY attendance_record_id
+        )
+        SELECT counts.attendance_record_id, counts.correction_count,
+          history.id, history.classroom_id, history.student_id, history.attendance_date,
+          history.from_status, history.to_status, history.from_note, history.to_note,
+          history.correction_reason, history.changed_by, history.changed_by_name, history.changed_at
+        FROM counts
+        JOIN attendance_record_history history
+          ON history.attendance_record_id = counts.attendance_record_id
+          AND history.id = (
+            SELECT latest.id FROM attendance_record_history latest
+            WHERE latest.attendance_record_id = counts.attendance_record_id
+            ORDER BY latest.changed_at DESC, latest.id ASC LIMIT 1
+          )
+      `).all(...recordIds);
+      return { data: rows, error: null };
+    } catch (err) {
+      return { data: null, error: { message: err instanceof Error ? err.message : "Attendance correction summary query failed." } };
+    }
+  }
+
   if (fnName === "get_curriculum_analytics") {
     try {
       const cutoff = new Date(Date.now() - 7 * 86_400_000).toISOString();

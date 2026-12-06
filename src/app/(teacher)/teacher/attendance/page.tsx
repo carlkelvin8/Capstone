@@ -1,10 +1,11 @@
-import { CalendarDays, Download } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import Link from "next/link";
 import { requireRole } from "@/modules/authentication/auth";
 import { AppError } from "@/shared/errors/app-error";
 import { listTeacherAttendanceClassrooms } from "@/modules/attendance/db";
 import { attendanceReportFilterSchema, getDefaultAttendanceReportRange, getSchoolDate } from "@/modules/attendance/schemas";
 import { getTeacherAttendanceReport } from "@/modules/attendance/service";
+import { AttendanceExportButton } from "@/modules/attendance/components/AttendanceExportButton";
 import { Button } from "@/shared/ui/button";
 import { PageHeader } from "@/shared/ui/page-header";
 
@@ -39,12 +40,17 @@ export default async function TeacherAttendanceReportPage({ searchParams }: Prop
     toDate: singleParam(query.toDate) ?? defaults.toDate,
   };
   const parsedFilters = attendanceReportFilterSchema.safeParse(rawFilters);
-  const repeatedFilter = [query.classroomId, query.fromDate, query.toDate].some(Array.isArray);
+  const repeatedFilter = [query.classroomId, query.fromDate, query.toDate, query.cursor].some(Array.isArray);
   let report: Awaited<ReturnType<typeof getTeacherAttendanceReport>> | null = null;
   let reportError: string | null = null;
   if (parsedFilters.success && !repeatedFilter) {
     try {
-      report = await getTeacherAttendanceReport(session.userId, session.profile.role, parsedFilters.data);
+      report = await getTeacherAttendanceReport(
+        session.userId,
+        session.profile.role,
+        parsedFilters.data,
+        singleParam(query.cursor),
+      );
     } catch (error) {
       if (error instanceof AppError && ["VALIDATION_ERROR", "RATE_LIMITED", "FORBIDDEN"].includes(error.code)) {
         reportError = error.message;
@@ -64,28 +70,21 @@ export default async function TeacherAttendanceReportPage({ searchParams }: Prop
     toDate: rawFilters.toDate,
   };
   const rows = report?.rows ?? [];
-  const rowsPerPage = 50;
-  const pageCount = Math.max(1, Math.ceil(rows.length / rowsPerPage));
-  const requestedPage = Number(singleParam(query.page) ?? "1");
-  const currentPage = Number.isSafeInteger(requestedPage) && requestedPage > 0
-    ? Math.min(requestedPage, pageCount)
-    : 1;
-  const visibleRows = rows.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
-  const presentCount = rows.filter((row) => row.status === "present").length;
-  const lateCount = rows.filter((row) => row.status === "late").length;
-  const absentCount = rows.filter((row) => row.status === "absent").length;
-  const excusedCount = rows.filter((row) => row.status === "excused").length;
+  const visibleRows = rows;
+  const summary = report?.summary ?? { recordCount: 0, presentCount: 0, lateCount: 0, absentCount: 0, excusedCount: 0 };
+  const presentCount = summary.presentCount;
+  const lateCount = summary.lateCount;
+  const absentCount = summary.absentCount;
+  const excusedCount = summary.excusedCount;
   const countedMarks = presentCount + lateCount + absentCount;
   const attendanceRate = countedMarks > 0 ? Math.round(((presentCount + lateCount) / countedMarks) * 100) : null;
   const exportParams = new URLSearchParams({ fromDate: filters.fromDate, toDate: filters.toDate });
   if (filters.classroomId) exportParams.set("classroomId", filters.classroomId);
-  const exportHref = `/api/teacher/attendance/export?${exportParams.toString()}`;
-  const pageParams = new URLSearchParams(exportParams);
-  const pageHref = (page: number) => {
-    const params = new URLSearchParams(pageParams.toString());
-    params.set("page", String(page));
-    return `/teacher/attendance?${params.toString()}`;
-  };
+  const exportFilters = { classroomId: filters.classroomId, fromDate: filters.fromDate, toDate: filters.toDate };
+  const firstPageHref = `/teacher/attendance?${exportParams.toString()}`;
+  const nextPageHref = report?.nextCursor
+    ? `/teacher/attendance?${new URLSearchParams({ ...Object.fromEntries(exportParams), cursor: report.nextCursor }).toString()}`
+    : null;
 
   return (
     <div className="space-y-6">
@@ -112,9 +111,7 @@ export default async function TeacherAttendanceReportPage({ searchParams }: Prop
         </div>
         <div className="flex flex-wrap gap-2 sm:col-span-2 xl:col-span-1">
           <Button type="submit" className="flex-1 sm:flex-none"><CalendarDays className="mr-2 h-4 w-4" aria-hidden="true" />Apply filters</Button>
-          <Button asChild variant="outline" className="flex-1 sm:flex-none">
-            <a href={exportHref}><Download className="mr-2 h-4 w-4" aria-hidden="true" />Export CSV</a>
-          </Button>
+          <AttendanceExportButton filters={exportFilters} />
         </div>
       </form>
 
@@ -129,7 +126,7 @@ export default async function TeacherAttendanceReportPage({ searchParams }: Prop
         <>
           <section aria-label="Attendance report summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             {[
-              ["Records", rows.length], ["Present", presentCount], ["Late", lateCount],
+              ["Records", summary.recordCount], ["Present", presentCount], ["Late", lateCount],
               ["Absent", absentCount], ["Attendance rate", attendanceRate === null ? "—" : `${attendanceRate}%`],
             ].map(([label, value]) => (
               <div key={label} className="rounded-xl border bg-card p-4">
@@ -144,13 +141,18 @@ export default async function TeacherAttendanceReportPage({ searchParams }: Prop
 
       {errors.length > 0 ? null : classrooms.length === 0 ? (
         <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">You do not have any classes to report yet.</div>
-      ) : rows.length === 0 ? (
+      ) : summary.recordCount === 0 ? (
         <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">No attendance records match these filters. Try another class or date range.</div>
+      ) : rows.length === 0 ? (
+        <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
+          <p>No more records follow this page cursor.</p>
+          <Button asChild variant="outline" size="sm" className="mt-3"><Link href={firstPageHref}>Return to first page</Link></Button>
+        </div>
       ) : (
         <section aria-label="Attendance report records" className="space-y-3">
-          <h2 className="text-lg font-semibold">{rows.length.toLocaleString()} record{rows.length === 1 ? "" : "s"}</h2>
+          <h2 className="text-lg font-semibold">{summary.recordCount.toLocaleString()} record{summary.recordCount === 1 ? "" : "s"}</h2>
 
-          <p role="status" className="text-sm text-muted-foreground">Showing {((currentPage - 1) * rowsPerPage) + 1}–{Math.min(currentPage * rowsPerPage, rows.length)} of {rows.length.toLocaleString()} records</p>
+          <p role="status" className="text-sm text-muted-foreground">Showing {visibleRows.length} records from {summary.recordCount.toLocaleString()} matching records.</p>
 
           <ul className="space-y-3 sm:hidden">
             {visibleRows.map((row) => (
@@ -194,11 +196,11 @@ export default async function TeacherAttendanceReportPage({ searchParams }: Prop
               </tbody>
             </table>
           </div>
-          {pageCount > 1 ? (
+          {singleParam(query.cursor) || report?.nextCursor ? (
             <nav aria-label="Attendance report pages" className="flex items-center justify-between gap-3">
-              {currentPage > 1 ? <Button asChild variant="outline" size="sm"><Link href={pageHref(currentPage - 1)}>Previous</Link></Button> : <span />}
-              <p className="text-sm text-muted-foreground">Page {currentPage} of {pageCount}</p>
-              {currentPage < pageCount ? <Button asChild variant="outline" size="sm"><Link href={pageHref(currentPage + 1)}>Next</Link></Button> : <span />}
+              {singleParam(query.cursor) ? <Button asChild variant="outline" size="sm"><Link href={firstPageHref}>First page</Link></Button> : <span />}
+              <p className="text-sm text-muted-foreground">Cursor-based results</p>
+              {nextPageHref ? <Button asChild variant="outline" size="sm"><Link href={nextPageHref}>Next</Link></Button> : <span />}
             </nav>
           ) : null}
         </section>
