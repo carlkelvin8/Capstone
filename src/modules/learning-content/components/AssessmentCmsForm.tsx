@@ -3,8 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { announceSaved } from "@/shared/ui/save-confirmation";
+import { useFormDirty } from "@/shared/ui/use-form-dirty";
 import { Button } from "@/shared/ui/button";
+import { ActionFeedback, UnsavedChangesNotice } from "@/shared/ui/action-feedback";
 import { ErrorState } from "@/shared/ui/error-state";
+import { useUnsavedChangesGuard } from "@/shared/ui/use-unsaved-changes-guard";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { saveAssessmentCmsAction } from "../actions";
@@ -24,6 +28,10 @@ export function AssessmentCmsForm({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [isDirty, setIsDirty] = useState(false);
+  const dirtyForm = useFormDirty(setIsDirty);
+  useUnsavedChangesGuard(isDirty || isPending, isPending ? "Your save is finishing. Leave this page?" : undefined);
   const [selectedBossId, setSelectedBossId] = useState(
     initial?.boss_character_id ?? ""
   );
@@ -46,27 +54,40 @@ export function AssessmentCmsForm({
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (isPending) return;
     setErrorMessage(null);
+    setSuccessMessage(null);
     const formData = new FormData(e.currentTarget);
 
     startTransition(async () => {
-      const res = await saveAssessmentCmsAction(formData);
-      if (!res.ok || !res.data) {
-        setErrorMessage(res.error?.message ?? "Failed to save assessment.");
-        return;
+      try {
+        const res = await saveAssessmentCmsAction(formData);
+        if (!res.ok || !res.data) {
+          setErrorMessage(`${res.error?.message ?? "Could not save the assessment."} Your edits are still here. Review the form and try again.`);
+          return;
+        }
+        setIsDirty(false);
+        setSuccessMessage("Assessment saved. Opening the assessment…");
+        announceSaved("Assessment saved successfully.");
+        router.push(LEARNING_CONTENT_ROUTES.assessmentDetail(res.data.id));
+        router.refresh();
+      } catch {
+        setErrorMessage("Could not save the assessment because the connection was interrupted. Your edits are still here; check your connection and try again.");
       }
-      router.push(LEARNING_CONTENT_ROUTES.assessmentDetail(res.data.id));
-      router.refresh();
     });
   }
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-2xl space-y-5">
+    <form {...dirtyForm} onSubmit={handleSubmit} className="content-editor-form max-w-2xl space-y-5">
       {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
       {errorMessage ? (
         <ErrorState title="Save failed" message={errorMessage} />
       ) : null}
+      {successMessage ? <ActionFeedback state="success" message={successMessage} /> : null}
+      {isDirty && !isPending ? <UnsavedChangesNotice /> : null}
+      {isPending && !successMessage ? <ActionFeedback state="pending" message="Saving assessment… Keep this page open." /> : null}
 
+      <fieldset disabled={isPending || Boolean(successMessage)} className="min-w-0 space-y-4">
       <div className="space-y-1.5">
         <Label htmlFor="title">Assessment Title</Label>
         <Input
@@ -194,7 +215,10 @@ export function AssessmentCmsForm({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setQuestionCount((c) => c + 1)}
+            onClick={() => {
+              setIsDirty(true);
+              setQuestionCount((c) => c + 1);
+            }}
           >
             Add question
           </Button>
@@ -331,14 +355,15 @@ export function AssessmentCmsForm({
         </select>
       </div>
 
-      <div className="flex items-center gap-3 pt-2">
+      <div className="content-editor-actions">
         <Button type="submit" disabled={isPending}>
-          {isPending ? "Saving..." : "Save Assessment"}
+          {isPending ? "Saving…" : "Save Assessment"}
         </Button>
         <Button asChild variant="outline">
           <Link href={LEARNING_CONTENT_ROUTES.assessments}>Cancel</Link>
         </Button>
       </div>
+      </fieldset>
     </form>
   );
 }

@@ -102,7 +102,7 @@ export function GameWorldForm({ initial, subjects }: GameWorldFormProps) {
         </select>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="mapTemplate">Map Template</Label>
           <Input
@@ -123,7 +123,7 @@ export function GameWorldForm({ initial, subjects }: GameWorldFormProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="spawnX">Spawn X</Label>
           <Input

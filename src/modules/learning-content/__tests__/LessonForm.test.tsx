@@ -26,14 +26,29 @@ describe("lesson media authoring", () => {
     const submitted = mocks.save.mock.calls[0]![0];
     expect(submitted.getAll("attachmentUrls")).toEqual([video]);
     expect(submitted.get("moduleId")).toBe(owner);
-    expect(mocks.push).toHaveBeenCalledWith("/teacher/content/lessons/saved");
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/teacher/content/lessons/saved"));
+  });
+
+  it("recognizes reverted edits and locks inputs while saving", async () => {
+    let finish!: (value: {ok: boolean; data: {id: string}}) => void;
+    mocks.save.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const {container} = render(<LessonForm units={[{id: owner, title: "Science module"}]} />);
+    const title = screen.getByLabelText("Lesson Title");
+    fireEvent.change(title, {target: {value: "New lesson"}});
+    expect(screen.getByText(/You have unsaved changes/)).toBeInTheDocument();
+    fireEvent.change(title, {target: {value: ""}});
+    expect(screen.queryByText(/You have unsaved changes/)).toBeNull();
+    fireEvent.submit(container.querySelector("form")!);
+    await waitFor(() => expect(title).toBeDisabled());
+    finish({ok: true, data: {id: "saved"}});
+    await waitFor(() => expect(mocks.push).toHaveBeenCalled());
   });
 
   it("shows upload errors and re-enables save", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ok: false, json: async () => ({error: "File contents do not match the selected format."})}));
     render(<LessonForm units={[{id: owner, title: "Science module"}]} />);
     fireEvent.change(screen.getByLabelText("Lesson files and media"), {target: {files: [new File(["bad"], "bad.png")]}});
-    await screen.findByText("File contents do not match the selected format.");
+    await screen.findByText(/File contents do not match the selected format\./);
     expect(screen.getByRole("button", {name: "Save Lesson"})).toBeEnabled();
   });
 
