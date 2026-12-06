@@ -564,7 +564,7 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
               onPointerUp={stopMove}
               onPointerCancel={stopMove}
               onLostPointerCapture={stopMove}
-              className="h-11 w-11 touch-none rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
+              className="h-12 w-12 touch-none rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
             >
               ↑
             </button>
@@ -576,7 +576,7 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
               onPointerUp={stopMove}
               onPointerCancel={stopMove}
               onLostPointerCapture={stopMove}
-              className="h-11 w-11 touch-none rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
+              className="h-12 w-12 touch-none rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
             >
               ←
             </button>
@@ -587,7 +587,7 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
               onPointerUp={stopMove}
               onPointerCancel={stopMove}
               onLostPointerCapture={stopMove}
-              className="h-11 w-11 touch-none rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
+              className="h-12 w-12 touch-none rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
             >
               ↓
             </button>
@@ -598,7 +598,7 @@ export function OpenWorldArena({ character }: OpenWorldArenaProps) {
               onPointerUp={stopMove}
               onPointerCancel={stopMove}
               onLostPointerCapture={stopMove}
-              className="h-11 w-11 touch-none rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
+              className="h-12 w-12 touch-none rounded-md bg-slate-800/90 text-xs font-bold text-slate-100 hover:bg-slate-700"
             >
               →
             </button>
