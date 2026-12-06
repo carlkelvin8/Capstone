@@ -1,4 +1,3 @@
-import { Plus_Jakarta_Sans } from "next/font/google";
 import localFont from "next/font/local";
 import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/modules/authentication/auth";
@@ -11,12 +10,6 @@ const displayFont = localFont({
   variable: "--font-display",
 });
 
-const bodyFont = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-landing-sans",
-});
-
 export default async function HomePage() {
   const session = await getCurrentSession();
   if (session) {
@@ -25,8 +18,8 @@ export default async function HomePage() {
 
   return (
     <main
-      className={`${displayFont.variable} ${bodyFont.variable}`}
-      style={{ fontFamily: "var(--font-landing-sans), var(--font-sans), sans-serif" }}
+      className={displayFont.variable}
+      style={{ fontFamily: "var(--font-sans), sans-serif" }}
     >
       <CinematicLanding />
     </main>
