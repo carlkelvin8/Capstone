@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BookOpenCheck,
   ChevronDown,
@@ -19,6 +19,8 @@ import {
   Users,
 } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
+import { confirmLeavePage } from "./use-unsaved-changes-guard";
+import { SaveConfirmation } from "./save-confirmation";
 import { Button } from "./button";
 import {
   Dialog,
@@ -95,9 +97,25 @@ export function AppShell({
   const isWorldPlayer = userRole === "student" && /^\/student\/play\/[^/]+\/?$/.test(pathname);
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const mobileNavRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const activeHref = navItems.find((item) =>
+      pathname === item.href ||
+      (item.href !== navItems[0]?.href && pathname.startsWith(`${item.href}/`))
+    )?.href;
+    const activeLink = activeHref
+      ? [...(mobileNavRef.current?.querySelectorAll<HTMLElement>("a") ?? [])].find(
+          (link) => link.getAttribute("href") === activeHref
+        )
+      : undefined;
+    if (typeof activeLink?.scrollIntoView === "function") {
+      activeLink.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }, [pathname, navItems]);
 
   async function handleConfirmSignOut() {
-    if (!onSignOutAction || isSigningOut) return;
+    if (!onSignOutAction || isSigningOut || !confirmLeavePage()) return;
     setIsSigningOut(true);
 
     const reducedMotion =
@@ -120,6 +138,10 @@ export function AppShell({
     );
   }
 
+  function isNavCurrent(href: string) {
+    return pathname === href;
+  }
+
   const profileMenu = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -130,7 +152,7 @@ export function AppShell({
           className="gap-2"
         >
           <User className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          <span className="max-w-[140px] truncate">{userDisplayName}</span>
+          <span className="max-w-[104px] truncate sm:max-w-[140px]">{userDisplayName}</span>
           <ChevronDown
             className="h-3.5 w-3.5 text-muted-foreground"
             aria-hidden="true"
@@ -252,10 +274,13 @@ export function AppShell({
 
   if (layout === "sidebar") {
     return (
-      <div className="flex min-h-screen bg-muted/20 text-foreground">
+      <div className="portal-shell flex min-h-screen flex-col bg-muted/20 text-foreground lg:flex-row">
+        <a className="portal-skip-link" href="#main-content">
+          Skip to main content
+        </a>
         <aside
           aria-label={`${portalLabel} sidebar`}
-          className="flex w-60 shrink-0 flex-col border-r border-slate-800/80 bg-slate-950 text-slate-100"
+          className="hidden w-60 shrink-0 flex-col border-r border-slate-800/80 bg-slate-950 text-slate-100 lg:flex"
         >
           <div className="flex h-14 items-center justify-between border-b border-slate-800/80 px-4">
             <Link
@@ -289,11 +314,12 @@ export function AppShell({
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                    "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300",
                     active
                       ? "bg-sky-500/15 text-sky-300 ring-1 ring-sky-400/25"
                       : "text-slate-300 hover:bg-slate-900 hover:text-white"
                   )}
+                  aria-current={isNavCurrent(item.href) ? "page" : undefined}
                 >
                   {active ? (
                     <span
@@ -327,24 +353,58 @@ export function AppShell({
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="border-b bg-background">
-            <div className="flex h-14 items-center justify-between px-5 sm:px-6">
-              <p className="text-xs font-medium text-muted-foreground">
+            <div className="flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
+              <Link
+                href={navItems[0]?.href ?? "/"}
+                className="min-w-0 truncate text-sm font-semibold tracking-tight lg:hidden"
+              >
+                QuestLearn <span className="font-normal text-muted-foreground">/ {portalLabel}</span>
+              </Link>
+              <p className="hidden text-xs font-medium text-muted-foreground lg:block">
                 {portalLabel} Portal
               </p>
               {profileMenu}
             </div>
+            <nav
+              ref={mobileNavRef}
+              aria-label={`${portalLabel} mobile navigation`}
+              className="portal-mobile-nav flex items-center gap-1 overflow-x-auto border-t px-2 py-1.5 lg:hidden"
+            >
+              {navItems.map((item) => {
+                const active = isNavActive(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={cn(
+                      "shrink-0 rounded-md px-3 py-2.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500",
+                      active
+                        ? "bg-secondary text-foreground"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                    aria-current={isNavCurrent(item.href) ? "page" : undefined}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
           </header>
-          <main className="w-full flex-1 px-5 py-5 sm:px-7">
+          <main id="main-content" tabIndex={-1} className="portal-main min-w-0 w-full flex-1 px-4 py-5 sm:px-7">
             {children}
           </main>
         </div>
+        <SaveConfirmation />
         {signOutConfirmDialog}
       </div>
     );
   }
 
   return (
-    <div className={`${userRole === "student" ? "rpg-app" : ""} ${isWorldPlayer ? "rpg-app--playing" : ""} flex min-h-screen flex-col bg-background text-foreground`}>
+    <div className={`portal-shell ${userRole === "student" ? "rpg-app" : ""} ${isWorldPlayer ? "rpg-app--playing" : ""} flex min-h-screen flex-col bg-background text-foreground`}>
+      <a className="portal-skip-link" href="#main-content">
+        Skip to main content
+      </a>
       <header hidden={isWorldPlayer} className="border-b bg-background">
         <div className="flex h-14 w-full items-center justify-between px-4 sm:px-7">
           <div className="flex items-center gap-6">
@@ -366,11 +426,12 @@ export function AppShell({
                     key={item.href}
                     href={item.href}
                     className={cn(
-                      "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                      "rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500",
                       active
                         ? "bg-secondary text-foreground"
                         : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                     )}
+                    aria-current={isNavCurrent(item.href) ? "page" : undefined}
                   >
                     {item.label}
                   </Link>
@@ -383,8 +444,9 @@ export function AppShell({
         </div>
 
         <nav
+          ref={mobileNavRef}
           aria-label={`${portalLabel} mobile navigation`}
-          className="flex md:hidden items-center gap-1 overflow-x-auto border-t px-4 py-2"
+          className="portal-mobile-nav flex md:hidden items-center gap-1 overflow-x-auto border-t px-2 py-1.5"
         >
           {navItems.map((item) => {
             const active = isNavActive(item.href);
@@ -393,11 +455,13 @@ export function AppShell({
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "shrink-0 rounded-md px-3 py-1 text-xs font-medium transition-colors",
+                  "shrink-0 rounded-md px-3 py-2 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500",
                   active
                     ? "bg-secondary text-foreground"
                     : "text-muted-foreground hover:text-foreground"
                 )}
+                aria-current={isNavCurrent(item.href) ? "page" : undefined}
+                data-active={active ? "true" : undefined}
               >
                 {item.label}
               </Link>
@@ -406,7 +470,8 @@ export function AppShell({
         </nav>
       </header>
 
-      <main key={pathname} className="rpg-route-content w-full flex-1 px-4 py-5 sm:px-7">{children}</main>
+      <main id="main-content" key={pathname} tabIndex={-1} className="portal-main rpg-route-content w-full flex-1 px-4 py-5 sm:px-7">{children}</main>
+      <SaveConfirmation />
       {signOutConfirmDialog}
     </div>
   );
