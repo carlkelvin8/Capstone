@@ -1,0 +1,239 @@
+"use client";
+
+import Image from "next/image";
+import { CosmicVortex } from "@/shared/ui/cosmic-vortex";
+import type { CharacterSlug, PlayableCharacterDefinition } from "../registry";
+import "./hero-skill-showcase.css";
+
+interface HeroSkillShowcaseProps {
+  character: PlayableCharacterDefinition;
+  performing: boolean;
+  burstKey: number;
+  onTriggerSkill: () => void;
+}
+
+function SkillEffectOverlay({
+  slug,
+  effectTexturePath,
+  effectColorHex,
+}: {
+  slug: CharacterSlug;
+  effectTexturePath: string;
+  effectColorHex: string;
+}) {
+  if (slug === "swordsman") {
+    return (
+      <>
+        <svg
+          className="rpg-fx-sword-arc"
+          viewBox="0 0 180 180"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M34 142C44 74 92 26 154 28C118 46 82 82 62 146L34 142Z"
+            fill="url(#heroSwordSlash)"
+          />
+          <defs>
+            <linearGradient
+              id="heroSwordSlash"
+              x1="34"
+              y1="146"
+              x2="154"
+              y2="28"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop stopColor="#38BDF8" stopOpacity="0.9" />
+              <stop offset="0.55" stopColor="#BAE6FD" />
+              <stop offset="1" stopColor="#FFFFFF" />
+            </linearGradient>
+          </defs>
+        </svg>
+        <Image
+          src={effectTexturePath}
+          alt=""
+          width={86}
+          height={86}
+          unoptimized
+          className="rpg-fx-sword-spark"
+        />
+      </>
+    );
+  }
+
+  if (slug === "mage") {
+    return (
+      <>
+        <span className="rpg-fx-arcane-ring" />
+        <Image
+          src={effectTexturePath}
+          alt=""
+          width={96}
+          height={96}
+          unoptimized
+          className="rpg-fx-projectile"
+        />
+      </>
+    );
+  }
+
+  if (slug === "archer") {
+    return (
+      <>
+        <svg
+          className="rpg-fx-arrow-bolt"
+          viewBox="0 0 160 44"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M10 22H132M116 8L146 22L116 36"
+            stroke="#4ADE80"
+            strokeWidth="4.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M28 14L52 22L28 30"
+            stroke="#BBF7D0"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <Image
+          src={effectTexturePath}
+          alt=""
+          width={96}
+          height={96}
+          unoptimized
+          className="rpg-fx-projectile"
+        />
+      </>
+    );
+  }
+
+  if (slug === "healer") {
+    return (
+      <>
+        <span className="rpg-fx-light-pillar" />
+        {[-52, -24, 18, 48].map((offsetX, idx) => (
+          <span
+            key={offsetX}
+            className="rpg-fx-heal-mote"
+            style={{
+              left: `calc(50% + ${offsetX}px)`,
+              animationDelay: `${idx * 90}ms`,
+            }}
+          />
+        ))}
+        <Image
+          src={effectTexturePath}
+          alt=""
+          width={86}
+          height={86}
+          unoptimized
+          className="rpg-fx-sword-spark"
+        />
+      </>
+    );
+  }
+
+  if (slug === "scholar") {
+    return (
+      <>
+        <span
+          className="rpg-fx-knowledge-ring"
+          style={{ borderColor: effectColorHex }}
+        />
+        <span className="rpg-fx-knowledge-ring delay" />
+        <Image
+          src={effectTexturePath}
+          alt=""
+          width={96}
+          height={96}
+          unoptimized
+          className="rpg-fx-projectile"
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <svg
+        className="rpg-fx-drone"
+        style={{ "--dx": "72px", "--dy": "-64px" } as React.CSSProperties}
+        viewBox="0 0 36 36"
+        fill="none"
+      >
+        <circle cx="18" cy="18" r="8" fill="#0F172A" stroke="#38BDF8" strokeWidth="2.5" />
+        <circle cx="18" cy="18" r="3" fill="#BAE6FD" />
+        <path d="M4 10H12M24 10H32M4 26H12M24 26H32" stroke="#7DD3FC" strokeWidth="2.5" strokeLinecap="round" />
+      </svg>
+      <svg
+        className="rpg-fx-drone"
+        style={{ "--dx": "-74px", "--dy": "-46px", animationDelay: "80ms" } as React.CSSProperties}
+        viewBox="0 0 36 36"
+        fill="none"
+      >
+        <circle cx="18" cy="18" r="8" fill="#0F172A" stroke="#38BDF8" strokeWidth="2.5" />
+        <circle cx="18" cy="18" r="3" fill="#BAE6FD" />
+        <path d="M4 10H12M24 10H32M4 26H12M24 26H32" stroke="#7DD3FC" strokeWidth="2.5" strokeLinecap="round" />
+      </svg>
+      <span
+        className="rpg-fx-drone-laser"
+        style={{ "--ly": "-44px" } as React.CSSProperties}
+      />
+      <span
+        className="rpg-fx-drone-laser"
+        style={{ "--ly": "-14px", animationDelay: "300ms" } as React.CSSProperties}
+      />
+    </>
+  );
+}
+
+export function HeroSkillShowcase({
+  character,
+  performing,
+  burstKey,
+  onTriggerSkill,
+}: HeroSkillShowcaseProps) {
+  const spriteSrc = performing
+    ? character.poses.attack || character.portraitPath
+    : character.portraitPath;
+
+  return (
+    <div
+      className="rpg-hero-showcase cursor-pointer"
+      data-performing={performing ? "true" : "false"}
+      data-skill={character.slug}
+      onClick={onTriggerSkill}
+      title={`Click to preview ${character.attackStyle.label}`}
+    >
+      <CosmicVortex
+        accentHex={character.attackStyle.effectColorHex}
+        size="hero"
+      />
+      <Image
+        src={spriteSrc}
+        alt={`${character.name} full character preview`}
+        width={340}
+        height={340}
+        className="rpg-hero-sprite"
+        unoptimized
+        priority
+      />
+      {performing ? (
+        <div key={burstKey} className="rpg-hero-fx-layer" aria-hidden="true">
+          <SkillEffectOverlay
+            slug={character.slug}
+            effectTexturePath={character.attackStyle.effectTexturePath}
+            effectColorHex={character.attackStyle.effectColorHex}
+          />
+        </div>
+      ) : null}
+      <span className="rpg-character-plinth" />
+    </div>
+  );
+}

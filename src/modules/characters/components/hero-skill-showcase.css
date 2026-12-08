@@ -1,0 +1,277 @@
+.rpg-hero-showcase {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.rpg-hero-sprite {
+  position: relative;
+  z-index: 2;
+  transition: filter 220ms ease;
+}
+
+.rpg-hero-showcase[data-performing="true"][data-skill="swordsman"] .rpg-hero-sprite {
+  animation: rpg-skill-slash-body 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+.rpg-hero-showcase[data-performing="true"][data-skill="mage"] .rpg-hero-sprite {
+  animation: rpg-skill-cast-body 820ms ease-in-out forwards !important;
+}
+
+.rpg-hero-showcase[data-performing="true"][data-skill="archer"] .rpg-hero-sprite {
+  animation: rpg-skill-bow-body 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+.rpg-hero-showcase[data-performing="true"][data-skill="healer"] .rpg-hero-sprite {
+  animation: rpg-skill-heal-body 900ms ease-in-out forwards !important;
+}
+
+.rpg-hero-showcase[data-performing="true"][data-skill="scholar"] .rpg-hero-sprite {
+  animation: rpg-skill-wave-body 820ms ease-out forwards !important;
+}
+
+.rpg-hero-showcase[data-performing="true"][data-skill="carl-manahan"] .rpg-hero-sprite {
+  animation: rpg-skill-drone-body 840ms ease-out forwards !important;
+}
+
+.rpg-hero-fx-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+}
+
+/* Swordsman: Crescent Crystal Sword Slash */
+.rpg-fx-sword-arc {
+  position: absolute;
+  width: 240px;
+  height: 240px;
+  transform: translate(32px, -8px) rotate(-28deg) scale(0.45);
+  opacity: 0;
+  filter: drop-shadow(0 0 18px #38bdf8) drop-shadow(0 0 36px #bae6fd);
+  animation: rpg-fx-sword-sweep 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.rpg-fx-sword-spark {
+  position: absolute;
+  width: 86px;
+  height: 86px;
+  object-fit: contain;
+  opacity: 0;
+  animation: rpg-fx-burst-pop 620ms ease-out 120ms forwards;
+}
+
+/* Mage: Arcane Rune Ring & Energy Projectile */
+.rpg-fx-arcane-ring {
+  position: absolute;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  border: 2px dashed #d8b4fe;
+  box-shadow: 0 0 28px #c084fc88, inset 0 0 24px #a855f766;
+  opacity: 0;
+  animation: rpg-fx-rune-spin 820ms ease-out forwards;
+}
+
+.rpg-fx-projectile {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  opacity: 0;
+  filter: drop-shadow(0 0 18px var(--hero-color));
+  animation: rpg-fx-projectile-launch 740ms cubic-bezier(0.16, 1, 0.3, 1) 140ms forwards;
+}
+
+/* Archer: High-Velocity Arrow & Wind Streak */
+.rpg-fx-arrow-bolt {
+  position: absolute;
+  width: 190px;
+  height: 54px;
+  opacity: 0;
+  filter: drop-shadow(0 0 14px #22c55e) drop-shadow(0 0 28px #86efac);
+  animation: rpg-fx-arrow-shoot 620ms cubic-bezier(0.12, 0.88, 0.28, 1) 120ms forwards;
+}
+
+/* Healer: Golden Light Pillar & Rising Starlight */
+.rpg-fx-light-pillar {
+  position: absolute;
+  width: 170px;
+  height: 290px;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at center, #fef08a88 0%, #facc1544 45%, transparent 75%);
+  opacity: 0;
+  animation: rpg-fx-heal-pillar 880ms ease-out forwards;
+}
+
+.rpg-fx-heal-mote {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #fef08a;
+  box-shadow: 0 0 14px #facc15;
+  opacity: 0;
+  animation: rpg-fx-mote-rise 850ms ease-out forwards;
+}
+
+/* Scholar: Concentric Knowledge Shockwave */
+.rpg-fx-knowledge-ring {
+  position: absolute;
+  width: 130px;
+  height: 130px;
+  border-radius: 50%;
+  border: 2.5px solid #60a5fa;
+  box-shadow: 0 0 22px #3b82f699;
+  opacity: 0;
+  animation: rpg-fx-shockwave 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.rpg-fx-knowledge-ring.delay {
+  border-color: #bae6fd;
+  animation-delay: 140ms;
+}
+
+/* Carl Manahan: Twin Orbiting AI Drones & Laser Bolts */
+.rpg-fx-drone {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  opacity: 0;
+  filter: drop-shadow(0 0 12px #38bdf8);
+  animation: rpg-fx-drone-hover 820ms ease-out forwards;
+}
+
+.rpg-fx-drone-laser {
+  position: absolute;
+  width: 160px;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #e0f2fe 70%, transparent);
+  box-shadow: 0 0 16px #38bdf8;
+  opacity: 0;
+  animation: rpg-fx-laser-fire 520ms ease-out 220ms forwards;
+}
+
+@keyframes rpg-skill-slash-body {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  22% { transform: translate(-18px, 4px) rotate(-11deg) scale(0.98); }
+  48% { transform: translate(28px, -10px) rotate(12deg) scale(1.09); }
+  75% { transform: translate(12px, -3px) rotate(4deg) scale(1.03); }
+  100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+}
+
+@keyframes rpg-skill-cast-body {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-14px) scale(1.07); }
+  65% { transform: translate(8px, -10px) scale(1.09); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes rpg-skill-bow-body {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  30% { transform: translate(-16px, 2px) rotate(-7deg) scale(0.98); }
+  55% { transform: translate(10px, -6px) rotate(4deg) scale(1.05); }
+  100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+}
+
+@keyframes rpg-skill-heal-body {
+  0% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-16px) scale(1.06); }
+  75% { transform: translateY(-8px) scale(1.04); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes rpg-skill-wave-body {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-10px) scale(1.06); }
+  70% { transform: translateY(-4px) scale(1.08); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes rpg-skill-drone-body {
+  0% { transform: translate(0, 0) scale(1); }
+  30% { transform: translate(-8px, -6px) scale(1.04); }
+  60% { transform: translate(12px, -8px) scale(1.07); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+
+@keyframes rpg-fx-sword-sweep {
+  0% { opacity: 0; transform: translate(-10px, 10px) rotate(-75deg) scale(0.45); }
+  25% { opacity: 1; }
+  65% { opacity: 0.95; transform: translate(42px, -14px) rotate(22deg) scale(1.15); }
+  100% { opacity: 0; transform: translate(64px, -22px) rotate(42deg) scale(1.25); }
+}
+
+@keyframes rpg-fx-burst-pop {
+  0% { opacity: 0; transform: translate(35px, -10px) scale(0.3) rotate(0deg); }
+  35% { opacity: 1; transform: translate(65px, -18px) scale(1.2) rotate(45deg); }
+  100% { opacity: 0; transform: translate(92px, -24px) scale(1.5) rotate(90deg); }
+}
+
+@keyframes rpg-fx-rune-spin {
+  0% { opacity: 0; transform: scale(0.4) rotate(0deg); }
+  35% { opacity: 0.95; transform: scale(1.05) rotate(120deg); }
+  100% { opacity: 0; transform: scale(1.35) rotate(260deg); }
+}
+
+@keyframes rpg-fx-projectile-launch {
+  0% { opacity: 0; transform: translate(-10px, 0) scale(0.4); }
+  25% { opacity: 1; transform: translate(24px, -6px) scale(1.1); }
+  100% { opacity: 0; transform: translate(155px, -16px) scale(1.35); }
+}
+
+@keyframes rpg-fx-arrow-shoot {
+  0% { opacity: 0; transform: translate(-24px, 0) scaleX(0.6); }
+  20% { opacity: 1; transform: translate(18px, -4px) scaleX(1.05); }
+  100% { opacity: 0; transform: translate(185px, -10px) scaleX(1.2); }
+}
+
+@keyframes rpg-fx-heal-pillar {
+  0% { opacity: 0; transform: scaleX(0.55) scaleY(0.7); }
+  35% { opacity: 0.95; transform: scaleX(1.08) scaleY(1.05); }
+  100% { opacity: 0; transform: scaleX(1.3) scaleY(1.12); }
+}
+
+@keyframes rpg-fx-mote-rise {
+  0% { opacity: 0; transform: translateY(44px) scale(0.5); }
+  35% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-96px) scale(1.15); }
+}
+
+@keyframes rpg-fx-shockwave {
+  0% { opacity: 0; transform: scale(0.35); }
+  30% { opacity: 0.95; }
+  100% { opacity: 0; transform: scale(2.15); }
+}
+
+@keyframes rpg-fx-drone-hover {
+  0% { opacity: 0; transform: translate(0, 20px) scale(0.5); }
+  30% { opacity: 1; transform: translate(var(--dx, 70px), var(--dy, -55px)) scale(1.05); }
+  80% { opacity: 1; transform: translate(var(--dx, 70px), calc(var(--dy, -55px) - 8px)) scale(1); }
+  100% { opacity: 0; transform: translate(var(--dx, 70px), calc(var(--dy, -55px) - 14px)) scale(0.8); }
+}
+
+@keyframes rpg-fx-laser-fire {
+  0% { opacity: 0; transform: translate(34px, var(--ly, -28px)) scaleX(0.2); }
+  30% { opacity: 1; transform: translate(86px, var(--ly, -28px)) scaleX(1.1); }
+  100% { opacity: 0; transform: translate(160px, var(--ly, -28px)) scaleX(1.35); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rpg-hero-showcase *,
+  .rpg-hero-fx-layer * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+html[data-rpg-paused="true"] .rpg-hero-showcase *,
+html[data-rpg-paused="true"] .rpg-hero-fx-layer * {
+  animation: none !important;
+}
