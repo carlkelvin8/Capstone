@@ -75,5 +75,6 @@ export async function bankPracticeConfig(studentId: string, miniGameId: string, 
     const result = await db.from("practice_sessions").select("config_json,created_at").eq("id", submission._practiceSessionId).eq("student_id", studentId).eq("mini_game_id", miniGameId).maybeSingle();
     if (result.error || !result.data || Date.now() - Date.parse(result.data.created_at) > 86400000)
         throw new AppError("VALIDATION_ERROR", "Practice session expired. Reload the activity.");
+    await db.from("practice_sessions").delete().eq("id", submission._practiceSessionId).eq("student_id", studentId);
     return result.data.config_json as Record<string, unknown>;
 }
