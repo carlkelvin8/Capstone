@@ -46,11 +46,13 @@ export function QuestMentorModal({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [completionOutcome, setCompletionOutcome] =
     useState<QuestCompletionOutcome | null>(null);
+  const [locallyCompletedLessonIds, setLocallyCompletedLessonIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (!open || !quest) return;
     setErrorMessage(null);
     setCompletionOutcome(null);
+    setLocallyCompletedLessonIds([]);
 
     if (quest.state === "locked") {
       setStage("locked");
@@ -85,8 +87,13 @@ export function QuestMentorModal({
 
   if (!open) return null;
 
+  const effectiveLessons =
+    quest?.lessons.map((l) =>
+      locallyCompletedLessonIds.includes(l.id) ? { ...l, completed: true } : l
+    ) ?? [];
+
   const activeLesson =
-    quest?.lessons.find((l) => !l.completed) ?? quest?.lessons[0] ?? null;
+    effectiveLessons.find((l) => !l.completed) ?? effectiveLessons[0] ?? null;
 
   function handleContinueFromDialogue() {
     if (!quest) {
@@ -98,6 +105,7 @@ export function QuestMentorModal({
       ...quest,
       state: quest.state === "available" ? "in_progress" : quest.state,
       mentorInteracted: true,
+      lessons: effectiveLessons,
     });
     setStage(next);
   }
@@ -117,7 +125,11 @@ export function QuestMentorModal({
         return;
       }
 
-      const updatedLessons = quest.lessons.map((l) =>
+      setLocallyCompletedLessonIds((prev) =>
+        prev.includes(activeLesson.id) ? prev : [...prev, activeLesson.id]
+      );
+
+      const updatedLessons = effectiveLessons.map((l) =>
         l.id === activeLesson.id ? { ...l, completed: true } : l
       );
 
