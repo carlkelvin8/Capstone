@@ -575,7 +575,7 @@ html[data-rpg-paused="true"] .rpg-vortex-disk-inner,
 html[data-rpg-paused="true"] .rpg-vortex-star {
   animation:none !important;
 }
-.rpg-character-art img {
+.rpg-character-art .rpg-hero-sprite {
   position:relative;
   z-index:2;
   width:290px;
@@ -583,7 +583,6 @@ html[data-rpg-paused="true"] .rpg-vortex-star {
   object-fit:contain;
   image-rendering:pixelated;
   filter:drop-shadow(0 16px 26px #020617cc) drop-shadow(0 0 26px color-mix(in srgb,var(--hero-color) 35%,transparent));
-  animation:rpg-idle 4s ease-in-out infinite
 }
 .rpg-character-halo {
   position:absolute;
@@ -641,7 +640,20 @@ html[data-rpg-paused="true"] .rpg-vortex-star {
 .rpg-character-roster img {
   height:65px;
   width:65px;
-  object-fit:contain
+  object-fit:contain;
+  image-rendering:pixelated;
+  animation:rpg-idle 2.4s ease-in-out infinite;
+}
+.rpg-character-roster>button:nth-child(even) img {
+  animation-delay:-1.2s;
+}
+.rpg-character-roster>button:hover img,
+.rpg-character-roster>button[aria-pressed="true"] img {
+  animation:rpg-roster-bounce 0.9s ease-in-out infinite;
+}
+@keyframes rpg-roster-bounce {
+  0%, 100% { transform:translateY(0) scale(1); }
+  50% { transform:translateY(-6px) scale(1.08); }
 }
 .rpg-character-confirm {
   display:flex;

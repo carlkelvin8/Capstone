@@ -280,9 +280,10 @@ export function HeroSkillShowcase({
 }: HeroSkillShowcaseProps) {
   const [tilt, setTilt] = useState<{ rx: number; ry: number }>({ rx: 0, ry: 0 });
 
-  const spriteSrc = performing
-    ? character.poses.attack || character.portraitPath
-    : character.portraitPath;
+  const spriteSrc =
+    performing && character.slug !== "carl-manahan"
+      ? character.poses.attack || character.portraitPath
+      : character.portraitPath;
 
   function handleMouseMove(e: MouseEvent<HTMLDivElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -315,10 +316,14 @@ export function HeroSkillShowcase({
         accentHex={character.attackStyle.effectColorHex}
         size="hero"
       />
-      {/* Continuous ML-style magic pedestal ring & rising aura motes */}
+      {/* Continuous ML-style 3D magic pedestal, aura pillar & rising motes */}
       <div className="rpg-ml-ambient-layer" aria-hidden="true">
+        <span className="rpg-ml-aura-pillar" />
+        <span className="rpg-ml-ground-shadow" />
         <span className="rpg-ml-pedestal-ring" />
         <span className="rpg-ml-pedestal-ring is-inner" />
+        <span className="rpg-ml-orbit-ring-3d" />
+        <span className="rpg-ml-orbit-ring-3d is-tilt-alt" />
         <span className="rpg-ml-orbit-wisp" />
         <span className="rpg-ml-orbit-wisp is-second" />
         {AMBIENT_MOTES.map((mote, i) => (
@@ -349,6 +354,8 @@ export function HeroSkillShowcase({
       </div>
       {performing ? (
         <div key={burstKey} className="rpg-hero-fx-layer" aria-hidden="true">
+          <span className="rpg-fx-speedlines" />
+          <span className="rpg-fx-ultimate-flash" />
           <SkillEffectOverlay
             slug={character.slug}
             effectTexturePath={character.attackStyle.effectTexturePath}
