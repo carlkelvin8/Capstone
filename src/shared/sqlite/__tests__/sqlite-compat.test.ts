@@ -42,15 +42,32 @@ describe("SQLite Local Compatibility Layer", () => {
 
   it("counts all teacher dashboard attempts while bounding recent activity", () => {
     const db = getSqliteDb();
-    const { teacher_id, student_id } = db.prepare(`
-      select c.teacher_id, e.student_id
+    const { classroom_id, teacher_id, student_id } = db.prepare(`
+      select e.classroom_id, c.teacher_id, e.student_id
       from classrooms c join classroom_enrollments e on e.classroom_id = c.id
       where not c.is_archived limit 1
-    `).get() as { teacher_id: string; student_id: string };
+    `).get() as { classroom_id: string; teacher_id: string; student_id: string };
     const baseline = readSqliteTeacherWorkspace(teacher_id);
     const submittedAt = new Date().toISOString();
     db.exec("savepoint dashboard_fixture");
     try {
+      const secondClass = randomUUID();
+      const otherTeacher = randomUUID();
+      const otherClass = randomUUID();
+      const otherStudent = randomUUID();
+      const copyClass = db.prepare(`
+        insert into classrooms
+          (id, name, join_code, teacher_id, grade_level_id, subject_id, school_year_id, created_at, updated_at)
+        select ?, ?, ?, ?, grade_level_id, subject_id, school_year_id, created_at, updated_at
+        from classrooms where id = ?
+      `);
+      copyClass.run(secondClass, "Second class", secondClass, teacher_id, classroom_id);
+      copyClass.run(otherClass, "Another teacher's class", otherClass, otherTeacher, classroom_id);
+      const enroll = db.prepare(`
+        insert into classroom_enrollments (id, classroom_id, student_id, enrolled_at) values (?, ?, ?, ?)
+      `);
+      enroll.run(randomUUID(), secondClass, student_id, submittedAt);
+      enroll.run(randomUUID(), otherClass, otherStudent, submittedAt);
       const insert = db.prepare(`
         insert into assessment_submissions
           (id, assessment_id, student_id, submitted_at, score_percent, passed)
@@ -60,14 +77,21 @@ describe("SQLite Local Compatibility Layer", () => {
       for (let i = 0; i < 250; i += 1) {
         insert.run(randomUUID(), assessment.id, student_id, submittedAt, i < 200 ? 90 : 40, i < 200 ? 1 : 0);
       }
+      insert.run(randomUUID(), assessment.id, otherStudent, submittedAt, 10, 0);
       const summary = readSqliteTeacherWorkspace(teacher_id);
+      expect(summary.assignedClassesCount).toBe(baseline.assignedClassesCount + 1);
+      expect(summary.enrolledStudentsCount).toBe(baseline.enrolledStudentsCount);
       expect(summary.assessmentSubmissionsCount).toBe(baseline.assessmentSubmissionsCount + 250);
       expect(summary.recentActivity).toHaveLength(200);
       expect(summary.activityTrend.at(-1)?.value).toBe((baseline.activityTrend.at(-1)?.value ?? 0) + 250);
       expect(summary.passRatePercent).toBe(80);
       expect(summary.averageAssessmentPercent).toBe(80);
       expect(summary.scoreByClass[0]?.value).toBe(80);
-      expect(readSqliteTeacherWorkspace(randomUUID()).assessmentSubmissionsCount).toBe(0);
+      expect(summary.scoreByClass).toContainEqual({ label: "Second class", value: 80 });
+      expect(readSqliteTeacherWorkspace(otherTeacher)).toMatchObject({
+        assessmentSubmissionsCount: 1,
+        averageAssessmentPercent: 10,
+      });
     } finally {
       db.exec("rollback to dashboard_fixture; release dashboard_fixture");
     }
