@@ -137,6 +137,17 @@ export function AccountSettingsForm({ profile }: AccountSettingsFormProps) {
             ) : null}
 
             <div className="space-y-1.5">
+              <Label htmlFor="currentPassword">Current password</Label>
+              <Input
+                id="currentPassword"
+                name="currentPassword"
+                type="password"
+                autoComplete="current-password"
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
               <Label htmlFor="password">New password</Label>
               <Input
                 id="password"

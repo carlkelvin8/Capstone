@@ -353,6 +353,7 @@ export async function changePasswordAction(
     });
 
     const parsed = changePasswordSchema.safeParse({
+      currentPassword: formData.get("currentPassword"),
       password: formData.get("password"),
       confirmPassword: formData.get("confirmPassword"),
     });
@@ -362,6 +363,14 @@ export async function changePasswordAction(
         "VALIDATION_ERROR",
         parsed.error.issues[0]?.message ?? "Invalid password."
       );
+    }
+
+    const { error: verifyError } = await signInWithPassword(
+      session.profile.email,
+      parsed.data.currentPassword
+    );
+    if (verifyError) {
+      throw new AppError("VALIDATION_ERROR", "Current password is incorrect.");
     }
 
     const { error } = await updateAuthenticatedPassword(parsed.data.password);
