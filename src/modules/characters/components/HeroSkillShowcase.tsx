@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useState, type CSSProperties, type MouseEvent } from "react";
 import { CosmicVortex } from "@/shared/ui/cosmic-vortex";
 import type { CharacterSlug, PlayableCharacterDefinition } from "../registry";
 import "./hero-skill-showcase.css";
@@ -11,6 +12,15 @@ interface HeroSkillShowcaseProps {
   burstKey: number;
   onTriggerSkill: () => void;
 }
+
+const AMBIENT_MOTES = [
+  { x: "-58px", delay: "0s", dur: "2.4s", size: "6px" },
+  { x: "-26px", delay: "-0.8s", dur: "2.9s", size: "4px" },
+  { x: "14px", delay: "-1.5s", dur: "2.6s", size: "5px" },
+  { x: "52px", delay: "-0.4s", dur: "3.1s", size: "6px" },
+  { x: "-42px", delay: "-1.9s", dur: "2.7s", size: "4px" },
+  { x: "38px", delay: "-2.2s", dur: "2.5s", size: "5px" },
+];
 
 function SkillEffectOverlay({
   slug,
@@ -24,8 +34,10 @@ function SkillEffectOverlay({
   if (slug === "swordsman") {
     return (
       <>
+        <span className="rpg-fx-ml-shockwave" />
+        {/* Hit 1: Upward Diagonal Crystal Blade Swing */}
         <svg
-          className="rpg-fx-sword-blade"
+          className="rpg-fx-sword-blade is-combo-1"
           viewBox="0 0 140 140"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
@@ -54,7 +66,7 @@ function SkillEffectOverlay({
           </defs>
         </svg>
         <svg
-          className="rpg-fx-sword-arc"
+          className="rpg-fx-sword-arc is-combo-1"
           viewBox="0 0 180 180"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
@@ -77,6 +89,44 @@ function SkillEffectOverlay({
               <stop offset="1" stopColor="#FFFFFF" />
             </linearGradient>
           </defs>
+        </svg>
+        {/* Hit 2: Reverse Cross-Slash */}
+        <svg
+          className="rpg-fx-sword-arc is-combo-2"
+          viewBox="0 0 180 180"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M34 142C44 74 92 26 154 28C118 46 82 82 62 146L34 142Z"
+            fill="url(#heroSwordSlash2)"
+          />
+          <defs>
+            <linearGradient
+              id="heroSwordSlash2"
+              x1="34"
+              y1="146"
+              x2="154"
+              y2="28"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop stopColor="#FACC15" stopOpacity="0.9" />
+              <stop offset="0.55" stopColor="#BAE6FD" />
+              <stop offset="1" stopColor="#FFFFFF" />
+            </linearGradient>
+          </defs>
+        </svg>
+        {/* Hit 3: Heavy Finisher Cleave */}
+        <svg
+          className="rpg-fx-sword-arc is-combo-3"
+          viewBox="0 0 180 180"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M24 148C38 66 96 18 166 24C126 46 84 88 58 154L24 148Z"
+            fill="url(#heroSwordSlash)"
+          />
         </svg>
         <Image
           src={effectTexturePath}
@@ -228,9 +278,22 @@ export function HeroSkillShowcase({
   burstKey,
   onTriggerSkill,
 }: HeroSkillShowcaseProps) {
+  const [tilt, setTilt] = useState<{ rx: number; ry: number }>({ rx: 0, ry: 0 });
+
   const spriteSrc = performing
     ? character.poses.attack || character.portraitPath
     : character.portraitPath;
+
+  function handleMouseMove(e: MouseEvent<HTMLDivElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({ rx: -ny * 12, ry: nx * 14 });
+  }
+
+  function handleMouseLeave() {
+    setTilt({ rx: 0, ry: 0 });
+  }
 
   return (
     <div
@@ -238,21 +301,52 @@ export function HeroSkillShowcase({
       data-performing={performing ? "true" : "false"}
       data-skill={character.slug}
       onClick={onTriggerSkill}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      style={
+        {
+          "--tilt-rx": `${tilt.rx}deg`,
+          "--tilt-ry": `${tilt.ry}deg`,
+        } as CSSProperties
+      }
       title={`Click to preview ${character.attackStyle.label}`}
     >
       <CosmicVortex
         accentHex={character.attackStyle.effectColorHex}
         size="hero"
       />
-      <Image
-        src={spriteSrc}
-        alt={`${character.name} full character preview`}
-        width={340}
-        height={340}
-        className="rpg-hero-sprite"
-        unoptimized
-        priority
-      />
+      {/* Continuous ML-style magic pedestal ring & rising aura motes */}
+      <div className="rpg-ml-ambient-layer" aria-hidden="true">
+        <span className="rpg-ml-pedestal-ring" />
+        <span className="rpg-ml-pedestal-ring is-inner" />
+        <span className="rpg-ml-orbit-wisp" />
+        <span className="rpg-ml-orbit-wisp is-second" />
+        {AMBIENT_MOTES.map((mote, i) => (
+          <span
+            key={i}
+            className="rpg-ml-rising-mote"
+            style={
+              {
+                "--mx": mote.x,
+                "--mdelay": mote.delay,
+                "--mdur": mote.dur,
+                "--msize": mote.size,
+              } as CSSProperties
+            }
+          />
+        ))}
+      </div>
+      <div className="rpg-hero-tilt-stage">
+        <Image
+          src={spriteSrc}
+          alt={`${character.name} full character preview`}
+          width={340}
+          height={340}
+          className="rpg-hero-sprite"
+          unoptimized
+          priority
+        />
+      </div>
       {performing ? (
         <div key={burstKey} className="rpg-hero-fx-layer" aria-hidden="true">
           <SkillEffectOverlay

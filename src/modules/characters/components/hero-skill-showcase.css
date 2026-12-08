@@ -4,6 +4,138 @@
   place-items: center;
   width: 100%;
   height: 100%;
+  perspective: 900px;
+}
+
+.rpg-hero-tilt-stage {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  transform: rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg));
+  transition: transform 180ms ease-out;
+  animation: rpg-ml-hero-enter 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Continuous MLBB-style Ambient Moving Effects */
+.rpg-ml-ambient-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+}
+
+.rpg-ml-pedestal-ring {
+  position: absolute;
+  bottom: 18px;
+  width: 240px;
+  height: 76px;
+  border-radius: 50%;
+  border: 2px dashed color-mix(in srgb, var(--hero-color) 70%, #ffffff 30%);
+  box-shadow:
+    0 0 22px color-mix(in srgb, var(--hero-color) 45%, transparent),
+    inset 0 0 18px color-mix(in srgb, var(--hero-color) 30%, transparent);
+  transform: rotateX(68deg);
+  animation: rpg-ml-ring-spin 6.5s linear infinite;
+}
+
+.rpg-ml-pedestal-ring.is-inner {
+  bottom: 24px;
+  width: 175px;
+  height: 56px;
+  border-style: solid;
+  border-width: 1.5px;
+  opacity: 0.72;
+  animation: rpg-ml-ring-spin-reverse 4.2s linear infinite;
+}
+
+.rpg-ml-orbit-wisp {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow:
+    0 0 10px #ffffff,
+    0 0 22px var(--hero-color),
+    0 0 36px var(--hero-color);
+  animation: rpg-ml-orbit 3.6s linear infinite;
+}
+
+.rpg-ml-orbit-wisp.is-second {
+  width: 7px;
+  height: 7px;
+  animation: rpg-ml-orbit 3.6s linear -1.8s infinite;
+}
+
+.rpg-ml-rising-mote {
+  position: absolute;
+  bottom: 42px;
+  left: calc(50% + var(--mx, 0px));
+  width: var(--msize, 5px);
+  height: var(--msize, 5px);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--hero-color) 65%, #ffffff 35%);
+  box-shadow: 0 0 12px var(--hero-color);
+  opacity: 0;
+  animation: rpg-ml-mote-float var(--mdur, 2.6s) ease-out var(--mdelay, 0s) infinite;
+}
+
+@keyframes rpg-ml-hero-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.84) rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg));
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(4px) scale(1.04) rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg));
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg));
+  }
+}
+
+@keyframes rpg-ml-ring-spin {
+  0% { transform: rotateX(68deg) rotateZ(0deg); }
+  100% { transform: rotateX(68deg) rotateZ(360deg); }
+}
+
+@keyframes rpg-ml-ring-spin-reverse {
+  0% { transform: rotateX(68deg) rotateZ(360deg); }
+  100% { transform: rotateX(68deg) rotateZ(0deg); }
+}
+
+@keyframes rpg-ml-orbit {
+  0% {
+    transform: rotate(0deg) translateX(118px) rotate(0deg) scale(0.85);
+    opacity: 0.65;
+  }
+  50% {
+    transform: rotate(180deg) translateX(118px) rotate(-180deg) scale(1.2);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(360deg) translateX(118px) rotate(-360deg) scale(0.85);
+    opacity: 0.65;
+  }
+}
+
+@keyframes rpg-ml-mote-float {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.4);
+  }
+  25% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-170px) scale(1.1);
+  }
 }
 
 .rpg-hero-sprite {
@@ -56,7 +188,24 @@
   overflow: visible;
 }
 
-/* Swordsman: Crystal Sword Blade + Crescent Slash */
+.rpg-fx-ml-shockwave {
+  position: absolute;
+  bottom: 28px;
+  width: 110px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 24px var(--hero-color), inset 0 0 18px var(--hero-color);
+  opacity: 0;
+  animation: rpg-fx-ml-shockwave-expand 680ms cubic-bezier(0.16, 1, 0.3, 1) 120ms forwards;
+}
+
+@keyframes rpg-fx-ml-shockwave-expand {
+  0% { opacity: 0.95; transform: scale(0.4); }
+  100% { opacity: 0; transform: scale(2.6); }
+}
+
+/* Swordsman: 3-Hit ML-Style Crystal Sword Combo */
 .rpg-fx-sword-blade {
   position: absolute;
   width: 170px;
@@ -64,7 +213,7 @@
   transform-origin: 24% 50%;
   opacity: 0;
   filter: drop-shadow(0 0 14px #38bdf8) drop-shadow(0 0 26px #ffffff);
-  animation: rpg-fx-sword-blade-swing 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: rpg-fx-sword-blade-swing 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .rpg-fx-sword-arc {
@@ -74,7 +223,17 @@
   transform: translate(32px, -8px) rotate(-28deg) scale(0.45);
   opacity: 0;
   filter: drop-shadow(0 0 18px #38bdf8) drop-shadow(0 0 36px #bae6fd);
-  animation: rpg-fx-sword-sweep 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: rpg-fx-sword-sweep 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.rpg-fx-sword-arc.is-combo-2 {
+  animation: rpg-fx-sword-sweep-reverse 520ms cubic-bezier(0.16, 1, 0.3, 1) 170ms forwards;
+}
+
+.rpg-fx-sword-arc.is-combo-3 {
+  width: 270px;
+  height: 270px;
+  animation: rpg-fx-sword-sweep-finisher 580ms cubic-bezier(0.16, 1, 0.3, 1) 340ms forwards;
 }
 
 .rpg-fx-sword-spark {
@@ -233,6 +392,20 @@
   25% { opacity: 1; }
   65% { opacity: 0.95; transform: translate(42px, -14px) rotate(22deg) scale(1.15); }
   100% { opacity: 0; transform: translate(64px, -22px) rotate(42deg) scale(1.25); }
+}
+
+@keyframes rpg-fx-sword-sweep-reverse {
+  0% { opacity: 0; transform: translate(48px, -24px) scaleX(-1) rotate(-70deg) scale(0.5); }
+  25% { opacity: 1; }
+  65% { opacity: 0.95; transform: translate(-12px, 12px) scaleX(-1) rotate(25deg) scale(1.15); }
+  100% { opacity: 0; transform: translate(-24px, 18px) scaleX(-1) rotate(45deg) scale(1.25); }
+}
+
+@keyframes rpg-fx-sword-sweep-finisher {
+  0% { opacity: 0; transform: translate(-16px, -28px) rotate(-95deg) scale(0.55); }
+  25% { opacity: 1; }
+  65% { opacity: 1; transform: translate(44px, 8px) rotate(32deg) scale(1.28); }
+  100% { opacity: 0; transform: translate(68px, 16px) rotate(52deg) scale(1.38); }
 }
 
 @keyframes rpg-fx-burst-pop {
