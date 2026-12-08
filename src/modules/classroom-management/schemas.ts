@@ -1,16 +1,16 @@
 import { z } from "zod";
 
 export const teacherClassFilterSchema = z.object({
-  q: z.string().trim().max(100).optional().default(""),
-  status: z.enum(["all", "active", "archived"]).optional().default("active"),
-  page: z.coerce.number().int().min(1).optional().default(1),
-  pageSize: z.coerce.number().int().min(5).max(50).optional().default(10),
+  q: z.string().trim().max(100).catch(""),
+  status: z.enum(["all", "active", "archived"]).catch("active"),
+  page: z.coerce.number().int().min(1).catch(1),
+  pageSize: z.coerce.number().int().min(5).max(50).catch(10),
 });
 
 export const classStudentFilterSchema = z.object({
-  q: z.string().trim().max(100).optional().default(""),
-  page: z.coerce.number().int().min(1).optional().default(1),
-  pageSize: z.coerce.number().int().min(5).max(50).optional().default(15),
+  q: z.string().trim().max(100).catch(""),
+  page: z.coerce.number().int().min(1).catch(1),
+  pageSize: z.coerce.number().int().min(5).max(50).catch(15),
 });
 
 export const teacherEnrollStudentSchema = z.object({
