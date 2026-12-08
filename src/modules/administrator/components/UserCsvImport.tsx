@@ -11,13 +11,15 @@ export function UserCsvImport() {
     }>>([]);
     const [error, setError] = useState("");
     const [pending, start] = useTransition();
-    function run(execute: boolean) { start(async () => { try {
+    function run(execute: boolean) { start(async () => {
         setError("");
-        setResults(await importUsers(csv, execute));
-    }
-    catch (e) {
-        setError(e instanceof Error ? e.message : "Import failed.");
-    } }); }
+        const result = await importUsers(csv, execute);
+        if (!result.ok || !result.data) {
+            setError(result.error?.message ?? "Import failed.");
+            return;
+        }
+        setResults(result.data);
+    }); }
     return <div className="space-y-4"><p className="text-sm">Columns: <code>full_name,email,role,class_codes</code>. Use student or teacher. Separate student class join codes with semicolons. Leave class_codes blank for teachers. Maximum 200 rows / 500 KB. Import sends account invitations using the existing account setup flow; matching active accounts are reused.</p><a className="underline" download="users-template.csv" href={'data:text/csv;charset=utf-8,' + encodeURIComponent('full_name,email,role,class_codes\nAlex Cruz,alex@example.edu,student,CLASS123;CLASS456\nAna Reyes,ana@example.edu,teacher,\n')}>Download CSV template</a><label className="block">CSV file<input className="block" type="file" accept=".csv,text/csv" disabled={pending} onChange={async (e) => { const f = e.target.files?.[0]; if (!f)
         return; if (f.size > 500000) {
         setError("CSV exceeds 500 KB.");

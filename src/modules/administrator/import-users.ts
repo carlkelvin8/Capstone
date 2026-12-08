@@ -1,5 +1,6 @@
 "use server";
 import { getCurrentSession } from "@/modules/authentication/auth";
+import { AppError, errResult, okResult, type ActionResult } from "@/shared/errors/app-error";
 import { createSupabaseAdminClient } from "@/shared/supabase/admin";
 import { parseCsv } from "@/shared/utils/csv";
 import { createAdminUserSchema } from "./schemas";
@@ -9,17 +10,27 @@ import { revalidatePath } from "next/cache";
 const MAX_IMPORT_BYTES = 500 * 1024;
 const MAX_IMPORT_ROWS = 200;
 
-export async function importUsers(csv: string, execute: boolean) {
+export interface ImportUserRowResult {
+    row: number;
+    email: string;
+    status: string;
+}
+
+export async function importUsers(
+    csv: string,
+    execute: boolean
+): Promise<ActionResult<ImportUserRowResult[]>> {
+  try {
     const session = await getCurrentSession();
     if (session?.profile.role !== "admin")
-        throw new Error("Administrator access required.");
+        throw new AppError("FORBIDDEN", "Administrator access required.");
     if (Buffer.byteLength(csv, "utf8") > MAX_IMPORT_BYTES)
-        throw new Error("CSV exceeds the maximum 500 KB size limit.");
+        throw new AppError("VALIDATION_ERROR", "CSV exceeds the maximum 500 KB size limit.");
     const rows = parseCsv(csv);
     if (!rows.length)
-        throw new Error("CSV has no user rows.");
+        throw new AppError("VALIDATION_ERROR", "CSV has no user rows.");
     if (rows.length > MAX_IMPORT_ROWS)
-        throw new Error(`CSV exceeds the maximum ${MAX_IMPORT_ROWS} row limit.`);
+        throw new AppError("VALIDATION_ERROR", `CSV exceeds the maximum ${MAX_IMPORT_ROWS} row limit.`);
 
     const db = createSupabaseAdminClient();
 
@@ -59,7 +70,7 @@ export async function importUsers(csv: string, execute: boolean) {
     ]);
 
     if (profilesRes.error || classroomsRes.error) {
-        throw new Error("Could not validate existing accounts or classrooms.");
+        throw new AppError("DATABASE_ERROR", "Could not validate existing accounts or classrooms.");
     }
 
     const profileByEmail = new Map<
@@ -135,7 +146,7 @@ export async function importUsers(csv: string, execute: boolean) {
 
     // Validate the whole batch before creating any accounts or sending invitations.
     if (!execute || plans.some((p) => p.error))
-        return plans.map((p) => ({
+        return okResult(plans.map((p) => ({
             row: p.row,
             email: p.email,
             status:
@@ -145,7 +156,7 @@ export async function importUsers(csv: string, execute: boolean) {
                     : p.userId
                       ? "Ready: existing account"
                       : "Ready: new invitation"),
-        }));
+        })));
 
     const results = [];
     for (const plan of plans) {
@@ -206,5 +217,8 @@ export async function importUsers(csv: string, execute: boolean) {
     }
     revalidatePath("/admin/users");
     revalidatePath("/teacher/classes");
-    return results;
+    return okResult(results);
+  } catch (error) {
+    return errResult(error);
+  }
 }
