@@ -2,13 +2,13 @@ import { notFound } from "next/navigation";
 import { AssessmentResultDetailView } from "@/modules/assessments/components/AssessmentResultDetailView";
 import { getStudentAssessmentResultDetail } from "@/modules/assessments/service";
 import { requireRole } from "@/modules/authentication/auth";
-import { PROGRESS_MONITORING_ROUTES } from "@/modules/progress-monitoring/routes";
+import { teacherSubmissionBackLink } from "@/modules/progress-monitoring/navigation";
 import { analyticsIdSchema } from "@/modules/progress-monitoring/schemas";
 import { canInspectTeacherProgressSubmission } from "@/modules/progress-monitoring/teacher-db";
 
 interface Props {
   params: Promise<{ submissionId: string }>;
-  searchParams: Promise<{ studentId?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export default async function TeacherProgressSubmissionRoute({ params, searchParams }: Props) {
@@ -20,12 +20,12 @@ export default async function TeacherProgressSubmissionRoute({ params, searchPar
   }
 
   const result = await getStudentAssessmentResultDetail(session.userId, session.profile.role, submissionId);
-  const student = analyticsIdSchema.safeParse(query.studentId);
+  const back = teacherSubmissionBackLink(query);
   return (
     <AssessmentResultDetailView
       result={result}
-      backHref={student.success ? PROGRESS_MONITORING_ROUTES.teacherStudent(student.data) : PROGRESS_MONITORING_ROUTES.teacherAssessments}
-      backLabel={student.success ? "Student Progress" : "Assessment Analysis"}
+      backHref={back.href}
+      backLabel={back.label}
     />
   );
 }

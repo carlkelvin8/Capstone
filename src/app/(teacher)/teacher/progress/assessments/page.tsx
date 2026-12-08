@@ -14,8 +14,10 @@ import {
 } from "@/shared/ui/table";
 import { requireRole } from "@/modules/authentication/auth";
 import { PerformanceTrendBars } from "@/modules/progress-monitoring/components/PerformanceTrendBars";
+import { ProgressPagination } from "@/modules/progress-monitoring/components/ProgressPagination";
 import { TeacherProgressFilters } from "@/modules/progress-monitoring/components/TeacherProgressFilters";
 import { TeacherProgressSubNav } from "@/modules/progress-monitoring/components/TeacherProgressSubNav";
+import { assessmentAnalysisQuery, teacherSubmissionHref } from "@/modules/progress-monitoring/navigation";
 import { PROGRESS_MONITORING_ROUTES } from "@/modules/progress-monitoring/routes";
 import { getTeacherAssessmentAnalytics } from "@/modules/progress-monitoring/service";
 
@@ -49,10 +51,7 @@ export default async function TeacherAssessmentAnalysisRoute({
     }
   );
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(data.totalSubmissions / data.pageSize)
-  );
+  const query = assessmentAnalysisQuery({ ...sp, page: data.page });
 
   return (
     <div className="space-y-6">
@@ -160,8 +159,8 @@ export default async function TeacherAssessmentAnalysisRoute({
         )}
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-base font-semibold">
+      <section id="assessment-attempts" className="scroll-mt-24 space-y-3" aria-labelledby="assessment-attempts-title">
+        <h2 id="assessment-attempts-title" className="text-base font-semibold">
           Submitted Assessment Records ({data.totalSubmissions})
         </h2>
         {data.submissions.length === 0 ? (
@@ -211,9 +210,7 @@ export default async function TeacherAssessmentAnalysisRoute({
                     <TableCell className="text-right">
                       <Button asChild size="sm" variant="outline">
                         <Link
-                          href={PROGRESS_MONITORING_ROUTES.teacherSubmission(
-                            sub.submissionId
-                          )}
+                          href={teacherSubmissionHref(sub.submissionId, query)}
                         >
                           Inspect
                         </Link>
@@ -224,28 +221,9 @@ export default async function TeacherAssessmentAnalysisRoute({
               </TableBody>
             </Table>
 
-            {totalPages > 1 ? (
-              <div className="flex justify-end gap-2">
-                {data.page > 1 ? (
-                  <Button asChild size="sm" variant="outline">
-                    <Link
-                      href={`${PROGRESS_MONITORING_ROUTES.teacherAssessments}?page=${data.page - 1}`}
-                    >
-                      Previous
-                    </Link>
-                  </Button>
-                ) : null}
-                {data.page < totalPages ? (
-                  <Button asChild size="sm" variant="outline">
-                    <Link
-                      href={`${PROGRESS_MONITORING_ROUTES.teacherAssessments}?page=${data.page + 1}`}
-                    >
-                      Next
-                    </Link>
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
+            <ProgressPagination path={PROGRESS_MONITORING_ROUTES.teacherAssessments} query={query}
+              pageParam="page" section="assessment-attempts" label="assessment attempts"
+              page={data.page} pageSize={data.pageSize} total={data.totalSubmissions} />
           </>
         )}
       </section>

@@ -14,6 +14,7 @@ import {
 } from "@/shared/ui/table";
 import { requireRole } from "@/modules/authentication/auth";
 import { ProgressPagination } from "@/modules/progress-monitoring/components/ProgressPagination";
+import { teacherSubmissionHref } from "@/modules/progress-monitoring/navigation";
 import { PROGRESS_MONITORING_ROUTES } from "@/modules/progress-monitoring/routes";
 import { getTeacherStudentAnalyticsDetail } from "@/modules/progress-monitoring/service";
 
@@ -225,7 +226,7 @@ export default async function TeacherStudentDetailRoute({ params, searchParams }
                   <TableCell className="text-right">
                     <Button asChild size="sm" variant="outline">
                       <Link
-                        href={`${PROGRESS_MONITORING_ROUTES.teacherSubmission(sub.submissionId)}?studentId=${id}`}
+                        href={teacherSubmissionHref(sub.submissionId, { ...query, studentId: id })}
                       >
                         Inspect
                       </Link>
