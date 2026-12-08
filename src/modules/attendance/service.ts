@@ -78,12 +78,13 @@ export interface TeacherAttendanceReport {
 // single server render without retaining student data across users or requests.
 const loadTeacherAttendanceReport = cache(async (
   actorId: string,
+  actorRole: "teacher" | "admin",
   classroomId: string | undefined,
   fromDate: string,
   toDate: string,
   cursor: string | undefined
 ): Promise<TeacherAttendanceReport> => {
-  const classrooms = await listTeacherAttendanceClassrooms(actorId);
+  const classrooms = await listTeacherAttendanceClassrooms(actorId, actorRole);
   const allowedIds = new Set(classrooms.map((classroom) => classroom.id));
   if (classroomId && !allowedIds.has(classroomId)) {
     throw new AppError("FORBIDDEN", "You can only report attendance from your own classes.");
@@ -113,8 +114,8 @@ export async function getTeacherAttendanceReport(
   rawCursor?: unknown
 ): Promise<TeacherAttendanceReport> {
   if (!actorRole) throw new AppError("UNAUTHORIZED", "Sign in to view attendance reports.");
-  if (actorRole !== "teacher") {
-    throw new AppError("FORBIDDEN", "Only teachers can access attendance reports.");
+  if (actorRole !== "teacher" && actorRole !== "admin") {
+    throw new AppError("FORBIDDEN", "Only teachers and administrators can access attendance reports.");
   }
 
   const parsed = attendanceReportFilterSchema.safeParse(rawFilters);
@@ -136,6 +137,7 @@ export async function getTeacherAttendanceReport(
 
   return loadTeacherAttendanceReport(
     actorId,
+    actorRole,
     parsed.data.classroomId,
     parsed.data.fromDate,
     parsed.data.toDate,

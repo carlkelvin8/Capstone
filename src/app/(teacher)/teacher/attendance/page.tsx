@@ -31,7 +31,7 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function TeacherAttendanceReportPage({ searchParams }: Props) {
-  const session = await requireRole(["teacher"]);
+  const session = await requireRole(["teacher", "admin"]);
   const query = await searchParams;
   const defaults = getDefaultAttendanceReportRange();
   const rawFilters = {
@@ -59,7 +59,7 @@ export default async function TeacherAttendanceReportPage({ searchParams }: Prop
       }
     }
   }
-  const classrooms = report?.classrooms ?? await listTeacherAttendanceClassrooms(session.userId);
+  const classrooms = report?.classrooms ?? await listTeacherAttendanceClassrooms(session.userId, session.profile.role as "teacher" | "admin");
   const errors = repeatedFilter
     ? ["Each filter can only be provided once."]
     : parsedFilters.success ? [] : parsedFilters.error.issues.map((issue) => issue.message);

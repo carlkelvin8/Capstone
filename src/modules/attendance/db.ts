@@ -119,15 +119,21 @@ export interface AttendanceReportClassroom {
 }
 
 export async function listTeacherAttendanceClassrooms(
-  teacherId: string
+  teacherId: string,
+  actorRole?: "teacher" | "admin"
 ): Promise<AttendanceReportClassroom[]> {
   const db = await createSupabaseServerClient();
   const classrooms: AttendanceReportClassroom[] = [];
   const batchSize = 250;
   let afterId: string | undefined;
   while (true) {
-    const query = db.from("classrooms").select("id, name").eq("teacher_id", teacherId);
-    if (afterId) query.gt("id", afterId);
+    let query = db.from("classrooms").select("id, name");
+    if (actorRole !== "admin") {
+      query = query.eq("teacher_id", teacherId);
+    } else {
+      query = query.eq("is_archived", false);
+    }
+    if (afterId) query = query.gt("id", afterId);
     const { data, error } = await query.order("id").limit(batchSize);
     if (error) throw new AppError("DATABASE_ERROR", "Could not load your attendance classes.");
     const batch = (data ?? []) as AttendanceReportClassroom[];
