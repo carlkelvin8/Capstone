@@ -53,24 +53,39 @@ export function okResult<T>(data: T): ActionResult<T> {
   return { ok: true, data };
 }
 
+function sanitizeDetails(
+  details?: Record<string, unknown>
+): Record<string, unknown> | undefined {
+  if (!details) return undefined;
+  const safeEntries = Object.entries(details).filter(([key]) => key !== "cause");
+  if (safeEntries.length === 0) return undefined;
+  return Object.fromEntries(safeEntries);
+}
+
 export function errResult<T = never>(error: unknown): ActionResult<T> {
   if (error instanceof AppError) {
+    if (error.details?.cause && process.env.NODE_ENV !== "test") {
+      console.error(`[AppError:${error.code}] ${error.message}`, error.details.cause);
+    }
     return {
       ok: false,
       error: {
         code: error.code,
         message: error.message,
-        details: error.details,
+        details: sanitizeDetails(error.details),
       },
     };
   }
 
   if (error instanceof Error) {
+    if (process.env.NODE_ENV !== "test") {
+      console.error("[InternalError]", error);
+    }
     return {
       ok: false,
       error: {
         code: "INTERNAL_ERROR",
-        message: error.message,
+        message: "An unexpected error occurred.",
       },
     };
   }
