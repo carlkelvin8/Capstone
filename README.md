@@ -68,7 +68,10 @@ No Redis service is provisioned by the application.
 
 The teacher attendance report uses database keyset pagination and database-computed
 summary counts. In Supabase deployments, CSV exports are queued and written to a
-private `attendance-exports` bucket in 500-row chunks. Configure `CRON_SECRET` in
+private `attendance-exports` bucket in 500-row chunks. Jobs with more chunks go
+back behind waiting jobs. Teachers can reopen **Export history** on their report
+page to check progress or download a ready export from another tab.
+Configure `CRON_SECRET` in
 Vercel so the scheduled `/api/cron/attendance-exports` worker can process jobs;
 Vercel Cron invokes production deployments, and a schedule every minute requires a
 plan that supports per-minute cron precision. Export files expire after 24 hours.
