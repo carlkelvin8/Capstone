@@ -16,6 +16,7 @@ export function LoginPage({ reason }: LoginPageProps) {
   // Keep quick-fill opt-in for hosted testing environments; the buttons expose
   // shared demo credentials to anyone who can load the login page.
   const showTestAccounts =
+    process.env.NODE_ENV === "development" ||
     process.env.DATABASE_PROVIDER === "sqlite" ||
     process.env.NEXT_PUBLIC_ENABLE_TEST_ACCOUNTS === "true";
   const demoAccounts: DemoAccount[] = showTestAccounts
