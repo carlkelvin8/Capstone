@@ -143,6 +143,33 @@ export async function POST(request: NextRequest) {
   if (error?.code === "22023") {
     return NextResponse.json({ error: "Invalid state payload" }, { status: 400 });
   }
+  if (error?.code === "PGRST202" || error?.code === "42883") {
+    const authorized = await verifyStudentWorldAccessIfApplicable(
+      session.userId,
+      session.profile.role,
+      parsed.data.worldId
+    );
+    if (!authorized) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const { error: upsertError } = await supabase
+      .from("student_world_states")
+      .upsert(
+        {
+          student_id: session.userId,
+          world_id: parsed.data.worldId,
+          player_x: parsed.data.playerX,
+          player_y: parsed.data.playerY,
+          active_quest_id: parsed.data.activeQuestId ?? null,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "student_id,world_id" }
+      );
+    if (upsertError) {
+      return NextResponse.json({ error: "Failed to save state" }, { status: 500 });
+    }
+    return NextResponse.json({ ok: true, persisted: true });
+  }
   if (error) return NextResponse.json({ error: "Failed to save state" }, { status: 500 });
   if (data !== true) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   return NextResponse.json({ ok: true, persisted: true });
