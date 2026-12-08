@@ -543,6 +543,9 @@ export class QuestRunScene extends Phaser.Scene {
 
     if (state.status === "question") {
       this.physics.world.pause();
+      if (!wasQuestion) {
+        this.bossCtl?.playReaction("taunt");
+      }
     } else if (state.status === "running") {
       this.physics.world.resume();
       if (wasQuestion) {
@@ -569,7 +572,8 @@ export class QuestRunScene extends Phaser.Scene {
     switch (evt.type) {
       case "strike":
         questSfx.attackLaunch(false);
-        this.setPose("attack", 380);
+        this.setPose("attack", 420);
+        this.playHeroSkillAnimation(false);
         if (evt.healed || isHealerClass) {
           this.spawnHeroHealAura(evt.healed ?? 0);
         }
@@ -578,6 +582,7 @@ export class QuestRunScene extends Phaser.Scene {
       case "special":
         questSfx.attackLaunch(true);
         this.setPose("attack", 780);
+        this.playHeroSkillAnimation(true);
         if (evt.healed || isHealerClass) {
           this.spawnHeroHealAura(evt.healed ?? 0);
         }
@@ -674,16 +679,35 @@ export class QuestRunScene extends Phaser.Scene {
 
     const startX = this.boss.x - 38;
     const startY = this.boss.y - this.boss.displayHeight * 0.48;
-    const glow = this.add.circle(startX, startY, 22, 0xf43f5e, 0.45).setDepth(8.5);
-    const core = this.add
-      .circle(startX, startY, 12, 0xfef08a, 1)
-      .setStrokeStyle(3, bossColor, 1)
-      .setDepth(8.7);
+    if (!this.cfg.reducedMotion) {
+      const castRing = this.add
+        .circle(startX, startY, 16, bossColor, 0.16)
+        .setStrokeStyle(3.5, bossColor, 0.95)
+        .setDepth(8.4);
+      this.tweens.add({
+        targets: castRing,
+        scale: 3.1,
+        alpha: 0,
+        duration: 360,
+        ease: "Cubic.Out",
+        onComplete: () => castRing.destroy(),
+      });
+    }
+
+    const bossFxKey = `effect-boss-${this.cfg.boss.slug}`;
+    const glow = this.add.circle(startX, startY, 22, bossColor, 0.4).setDepth(8.5);
+    const core: Phaser.GameObjects.Sprite | Phaser.GameObjects.Arc = this.textures.exists(bossFxKey)
+      ? this.add.sprite(startX, startY, bossFxKey).setScale(0.45).setDepth(8.7)
+      : this.add
+          .circle(startX, startY, 12, 0xfef08a, 1)
+          .setStrokeStyle(3, bossColor, 1)
+          .setDepth(8.7);
 
     this.tweens.add({
       targets: [core, glow],
       x: this.hero.x,
       y: this.hero.y,
+      angle: 360,
       duration: 340,
       ease: "Quad.In",
       onComplete: () => {
@@ -708,6 +732,72 @@ export class QuestRunScene extends Phaser.Scene {
     });
   }
 
+  private playHeroSkillAnimation(big: boolean): void {
+    if (this.cfg.reducedMotion) return;
+
+    const color = hexToInt(this.cfg.character.attackStyle.effectColorHex);
+    const slug = this.cfg.character.slug;
+
+    // Hero physical lunge & swing/recoil tween
+    this.tweens.add({
+      targets: this.hero,
+      x: HERO_X + (big ? 36 : 24),
+      scaleX: HERO_SCALE * (big ? 1.16 : 1.1),
+      scaleY: HERO_SCALE * 0.92,
+      angle: slug === "swordsman" ? 14 : 6,
+      duration: 140,
+      yoyo: true,
+      ease: "Back.Out",
+      onComplete: () => {
+        if (this.hero.active) {
+          this.hero.x = HERO_X;
+          this.hero.setScale(HERO_SCALE);
+        }
+      },
+    });
+
+    const fxX = this.hero.x + 26;
+    const fxY = this.hero.y - 4;
+
+    if (slug === "swordsman") {
+      const slash = this.add.graphics().setPosition(fxX, fxY).setDepth(8.8);
+      slash.lineStyle(big ? 10 : 7, 0xffffff, 0.96);
+      slash.beginPath();
+      slash.arc(0, 0, big ? 44 : 34, -Math.PI * 0.45, Math.PI * 0.42, false);
+      slash.strokePath();
+      slash.lineStyle(big ? 16 : 11, color, 0.55);
+      slash.beginPath();
+      slash.arc(0, 0, big ? 44 : 34, -Math.PI * 0.45, Math.PI * 0.42, false);
+      slash.strokePath();
+
+      slash.setAngle(-35).setScale(0.65);
+      this.tweens.add({
+        targets: slash,
+        angle: 30,
+        scaleX: 1.25,
+        scaleY: 1.25,
+        alpha: 0,
+        duration: 280,
+        ease: "Cubic.Out",
+        onComplete: () => slash.destroy(),
+      });
+      return;
+    }
+
+    const castRing = this.add
+      .circle(fxX, fxY, big ? 26 : 18, color, 0.16)
+      .setStrokeStyle(3, color, 0.95)
+      .setDepth(8.8);
+    this.tweens.add({
+      targets: castRing,
+      scale: big ? 2.8 : 2.1,
+      alpha: 0,
+      duration: 300,
+      ease: "Cubic.Out",
+      onComplete: () => castRing.destroy(),
+    });
+  }
+
   private fireProjectile(evt: RunEvent, big: boolean): void {
     const fxKey = `effect-char-${this.cfg.character.slug}`;
     const color = hexToInt(this.cfg.character.attackStyle.effectColorHex);
@@ -716,6 +806,9 @@ export class QuestRunScene extends Phaser.Scene {
     const targetX = this.boss.x - 28;
     const targetY = this.boss.y - this.boss.displayHeight * 0.48;
 
+    const trailGlow = this.add
+      .circle(startX, startY, big ? 22 : 14, color, 0.36)
+      .setDepth(7.8);
     const proj: Phaser.GameObjects.Sprite | Phaser.GameObjects.Arc =
       this.textures.exists(fxKey)
         ? this.add.sprite(startX, startY, fxKey).setScale(big ? 0.72 : 0.46)
@@ -723,13 +816,15 @@ export class QuestRunScene extends Phaser.Scene {
     proj.setDepth(8);
 
     this.tweens.add({
-      targets: proj,
+      targets: [proj, trailGlow],
       x: targetX,
       y: targetY,
+      angle: this.cfg.character.attackStyle.projectile ? 360 : 540,
       duration: 340,
       ease: "Cubic.Out",
       onComplete: () => {
         proj.destroy();
+        trailGlow.destroy();
         this.onImpact(evt);
       },
     });
