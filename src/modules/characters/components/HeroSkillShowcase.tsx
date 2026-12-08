@@ -25,6 +25,35 @@ function SkillEffectOverlay({
     return (
       <>
         <svg
+          className="rpg-fx-sword-blade"
+          viewBox="0 0 140 140"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <rect x="18" y="66" width="16" height="8" rx="2" fill="#92400E" />
+          <rect x="34" y="54" width="8" height="32" rx="3" fill="#FACC15" />
+          <path
+            d="M42 62L126 70L42 78V62Z"
+            fill="url(#heroSwordBlade)"
+            stroke="#BAE6FD"
+            strokeWidth="2.5"
+          />
+          <defs>
+            <linearGradient
+              id="heroSwordBlade"
+              x1="42"
+              y1="70"
+              x2="126"
+              y2="70"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop stopColor="#E0F2FE" />
+              <stop offset="0.55" stopColor="#7DD3FC" />
+              <stop offset="1" stopColor="#FFFFFF" />
+            </linearGradient>
+          </defs>
+        </svg>
+        <svg
           className="rpg-fx-sword-arc"
           viewBox="0 0 180 180"
           fill="none"

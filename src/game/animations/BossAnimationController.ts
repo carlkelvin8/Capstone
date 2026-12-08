@@ -183,24 +183,55 @@ export class BossAnimationController {
       case "attack": {
         this.sprite.setVisible(true);
         this.sprite.setAlpha(1);
-        this.sprite.setTint(parseHexColor(this.boss.effectColorHex));
+        const bossColor = parseHexColor(this.boss.effectColorHex);
+        this.sprite.setTint(0xfef08a);
+        // Phase 1: Menacing wind-up telegraph (pull back & coil)
         this.activeTween = this.scene.tweens.add({
           targets: this.sprite,
-          x: this.baseX + dir * 44,
-          y: this.baseY - 12,
-          angle: dir * 10,
-          scaleX: this.baseScale * 1.15,
-          scaleY: this.baseScale * 1.15,
-          duration: 210,
-          yoyo: true,
-          ease: "Back.Out",
+          x: this.baseX - dir * 16,
+          y: this.baseY - 14,
+          angle: -dir * 9,
+          scaleX: this.baseScale * 0.94,
+          scaleY: this.baseScale * 1.08,
+          duration: 110,
+          ease: "Quad.Out",
           onComplete: () => {
             if (this.destroyed || !this.sprite.active) return;
-            this.sprite.setPosition(this.baseX, this.baseY);
-            this.sprite.setAngle(0);
-            this.sprite.setScale(this.baseScale);
-            this.sprite.clearTint();
-            options?.onComplete?.();
+            this.sprite.setTint(bossColor);
+            this.spawnVillainSwingEffect(dir, bossColor);
+            // Phase 2: Explosive forward lunge & heavy swing
+            this.activeTween = this.scene.tweens.add({
+              targets: this.sprite,
+              x: this.baseX + dir * 50,
+              y: this.baseY - 6,
+              angle: dir * 14,
+              scaleX: this.baseScale * 1.18,
+              scaleY: this.baseScale * 0.92,
+              duration: 160,
+              ease: "Back.Out",
+              onComplete: () => {
+                if (this.destroyed || !this.sprite.active) return;
+                // Phase 3: Smooth recovery
+                this.activeTween = this.scene.tweens.add({
+                  targets: this.sprite,
+                  x: this.baseX,
+                  y: this.baseY,
+                  angle: 0,
+                  scaleX: this.baseScale,
+                  scaleY: this.baseScale,
+                  duration: 180,
+                  ease: "Sine.InOut",
+                  onComplete: () => {
+                    if (this.destroyed || !this.sprite.active) return;
+                    this.sprite.setPosition(this.baseX, this.baseY);
+                    this.sprite.setAngle(0);
+                    this.sprite.setScale(this.baseScale);
+                    this.sprite.clearTint();
+                    options?.onComplete?.();
+                  },
+                });
+              },
+            });
           },
         });
         break;
@@ -288,6 +319,84 @@ export class BossAnimationController {
         });
         break;
       }
+    }
+  }
+
+  private spawnVillainSwingEffect(dir: number, bossColor: number): void {
+    if (this.destroyed || this.reducedMotion || !this.scene?.add) return;
+
+    const originX = this.baseX + dir * 36;
+    const originY = this.baseY - 68;
+
+    // Sweeping villain dark-energy slash arc
+    const slash = this.scene.add
+      .graphics()
+      .setPosition(originX, originY)
+      .setDepth(95);
+    slash.lineStyle(9, 0xffffff, 0.94);
+    slash.beginPath();
+    slash.arc(0, 0, 56, -Math.PI * 0.5, Math.PI * 0.45, false);
+    slash.strokePath();
+    slash.lineStyle(18, bossColor, 0.58);
+    slash.beginPath();
+    slash.arc(0, 0, 56, -Math.PI * 0.5, Math.PI * 0.45, false);
+    slash.strokePath();
+
+    slash.setScale(dir * 0.72, 0.72).setAngle(-60 * dir);
+
+    this.scene.tweens.add({
+      targets: slash,
+      angle: 50 * dir,
+      scaleX: dir * 1.38,
+      scaleY: 1.38,
+      alpha: 0,
+      duration: 300,
+      ease: "Cubic.Out",
+      onComplete: () => {
+        if (slash.active) slash.destroy();
+      },
+    });
+
+    // Villain heavy claw/blade sweep
+    const blade = this.scene.add
+      .graphics()
+      .setPosition(originX - dir * 10, originY + 8)
+      .setDepth(96);
+    blade.fillStyle(0xfef08a, 1);
+    blade.fillTriangle(0, -8, 58, 0, 0, 8);
+    blade.lineStyle(2.5, bossColor, 0.95);
+    blade.strokeTriangle(0, -8, 58, 0, 0, 8);
+    blade.setScale(dir, 1).setAngle(-78 * dir);
+
+    this.scene.tweens.add({
+      targets: blade,
+      angle: 54 * dir,
+      alpha: 0,
+      duration: 250,
+      ease: "Cubic.Out",
+      onComplete: () => {
+        if (blade.active) blade.destroy();
+      },
+    });
+
+    // Impact sparks
+    for (let i = 0; i < 6; i += 1) {
+      const sparkAngle = (-0.7 + i * 0.28) * dir;
+      const spark = this.scene.add
+        .circle(originX + dir * 20, originY, 4, i % 2 === 0 ? 0xfef08a : bossColor, 0.95)
+        .setDepth(96);
+      this.scene.tweens.add({
+        targets: spark,
+        x: originX + dir * (50 + i * 8),
+        y: originY + Math.sin(sparkAngle) * 42,
+        alpha: 0,
+        scale: 0.2,
+        duration: 260 + i * 25,
+        ease: "Quad.Out",
+        onComplete: () => {
+          if (spark.active) spark.destroy();
+        },
+      });
     }
   }
 

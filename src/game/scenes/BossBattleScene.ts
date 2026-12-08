@@ -119,6 +119,45 @@ export class BossBattleScene extends Phaser.Scene {
     this.characterController.playState("idle", { force: true });
     this.bossController.playState("idle", { force: true });
 
+    // Interactive hero & villain: click/tap to trigger lively sword flourish or boss taunt
+    this.studentSprite.setInteractive({ useHandCursor: true });
+    this.studentSprite.on("pointerdown", () => {
+      if (this.characterController?.getState() !== "idle") return;
+      questSfx.attackLaunch(false);
+      this.characterController?.playFlourish();
+    });
+
+    this.bossSprite.setInteractive({ useHandCursor: true });
+    this.bossSprite.on("pointerdown", () => {
+      if (this.bossController?.getState() !== "idle") return;
+      questSfx.wrongCounter();
+      this.bossController?.playReaction("taunt");
+    });
+
+    // Ambient floating arena motes for a lively battle atmosphere
+    if (!this.cfg.reducedMotion) {
+      const accent = Number.parseInt(
+        this.cfg.boss.effectColorHex.replace("#", ""),
+        16
+      );
+      for (let i = 0; i < 8; i += 1) {
+        const moteX = Math.round(width * (0.1 + i * 0.11));
+        const moteY = Math.round(height * (0.35 + (i % 3) * 0.16));
+        const mote = this.add
+          .circle(moteX, moteY, i % 2 === 0 ? 2.5 : 1.8, i % 2 === 0 ? accent : 0xfef08a, 0.45)
+          .setDepth(3);
+        this.tweens.add({
+          targets: mote,
+          y: moteY - 28,
+          alpha: 0.1,
+          duration: 1800 + i * 240,
+          yoyo: true,
+          repeat: -1,
+          ease: "Sine.InOut",
+        });
+      }
+    }
+
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
     this.events.once(Phaser.Scenes.Events.DESTROY, () => this.cleanup());
 
@@ -143,32 +182,6 @@ export class BossBattleScene extends Phaser.Scene {
       force: true,
       onComplete: () => this.characterController?.playState("idle", { force: true }),
     });
-
-    if (!this.cfg.reducedMotion && this.cfg.character.slug === "swordsman") {
-      const slash = this.add
-        .graphics()
-        .setPosition(this.studentSprite.x + 34, this.studentSprite.y - 54)
-        .setDepth(95);
-      slash.lineStyle(7, 0xffffff, 0.96);
-      slash.beginPath();
-      slash.arc(0, 0, 42, -Math.PI * 0.45, Math.PI * 0.42, false);
-      slash.strokePath();
-      slash.lineStyle(12, 0x38bdf8, 0.55);
-      slash.beginPath();
-      slash.arc(0, 0, 42, -Math.PI * 0.45, Math.PI * 0.42, false);
-      slash.strokePath();
-      slash.setAngle(-32).setScale(0.7);
-      this.tweens.add({
-        targets: slash,
-        angle: 28,
-        scaleX: 1.25,
-        scaleY: 1.25,
-        alpha: 0,
-        duration: 280,
-        ease: "Cubic.Out",
-        onComplete: () => slash.destroy(),
-      });
-    }
 
     this.effectsController?.playStrike({
       fromX: this.studentSprite.x + 28,

@@ -170,6 +170,13 @@ export class QuestRunScene extends Phaser.Scene {
     });
     this.bossCtl.playState("idle", { force: true });
 
+    this.boss.setInteractive({ useHandCursor: true });
+    this.boss.on("pointerdown", () => {
+      if (this.bossCtl?.getState() !== "idle") return;
+      questSfx.wrongCounter();
+      this.bossCtl?.playReaction("taunt");
+    });
+
     // In-canvas floating Kalaban XP/HP bar directly above the Boss
     const barY = 38;
     const barX = RUN_WIDTH - 104;
@@ -737,50 +744,114 @@ export class QuestRunScene extends Phaser.Scene {
 
     const color = hexToInt(this.cfg.character.attackStyle.effectColorHex);
     const slug = this.cfg.character.slug;
+    const isMelee = !this.cfg.character.attackStyle.projectile || slug === "swordsman";
 
-    // Hero physical lunge & swing/recoil tween
+    // Phase 1: Wind-up anticipation -> Phase 2: Explosive lunge & swing -> Phase 3: Recovery
     this.tweens.add({
       targets: this.hero,
-      x: HERO_X + (big ? 36 : 24),
-      scaleX: HERO_SCALE * (big ? 1.16 : 1.1),
-      scaleY: HERO_SCALE * 0.92,
-      angle: slug === "swordsman" ? 14 : 6,
-      duration: 140,
-      yoyo: true,
-      ease: "Back.Out",
+      x: HERO_X - 10,
+      angle: isMelee ? -12 : -6,
+      scaleX: HERO_SCALE * 0.92,
+      scaleY: HERO_SCALE * 1.07,
+      duration: 75,
+      ease: "Quad.Out",
       onComplete: () => {
-        if (this.hero.active) {
-          this.hero.x = HERO_X;
-          this.hero.setScale(HERO_SCALE);
-        }
+        if (!this.hero.active) return;
+        this.tweens.add({
+          targets: this.hero,
+          x: HERO_X + (big ? 42 : 28),
+          scaleX: HERO_SCALE * (big ? 1.18 : 1.12),
+          scaleY: HERO_SCALE * 0.91,
+          angle: isMelee ? 17 : 8,
+          duration: 130,
+          ease: "Back.Out",
+          onComplete: () => {
+            if (!this.hero.active) return;
+            this.tweens.add({
+              targets: this.hero,
+              x: HERO_X,
+              angle: 0,
+              scaleX: HERO_SCALE,
+              scaleY: HERO_SCALE,
+              duration: 140,
+              ease: "Sine.InOut",
+              onComplete: () => {
+                if (this.hero.active) {
+                  this.hero.x = HERO_X;
+                  this.hero.setScale(HERO_SCALE);
+                  this.hero.setAngle(0);
+                }
+              },
+            });
+          },
+        });
       },
     });
 
-    const fxX = this.hero.x + 26;
+    const fxX = this.hero.x + 28;
     const fxY = this.hero.y - 4;
 
-    if (slug === "swordsman") {
+    if (isMelee) {
+      // Sweeping crescent slash arc
       const slash = this.add.graphics().setPosition(fxX, fxY).setDepth(8.8);
       slash.lineStyle(big ? 10 : 7, 0xffffff, 0.96);
       slash.beginPath();
-      slash.arc(0, 0, big ? 44 : 34, -Math.PI * 0.45, Math.PI * 0.42, false);
+      slash.arc(0, 0, big ? 48 : 38, -Math.PI * 0.48, Math.PI * 0.44, false);
       slash.strokePath();
-      slash.lineStyle(big ? 16 : 11, color, 0.55);
+      slash.lineStyle(big ? 16 : 12, color, 0.58);
       slash.beginPath();
-      slash.arc(0, 0, big ? 44 : 34, -Math.PI * 0.45, Math.PI * 0.42, false);
+      slash.arc(0, 0, big ? 48 : 38, -Math.PI * 0.48, Math.PI * 0.44, false);
       slash.strokePath();
 
-      slash.setAngle(-35).setScale(0.65);
+      slash.setAngle(-55).setScale(0.65);
       this.tweens.add({
         targets: slash,
-        angle: 30,
-        scaleX: 1.25,
-        scaleY: 1.25,
+        angle: 45,
+        scaleX: 1.32,
+        scaleY: 1.32,
         alpha: 0,
         duration: 280,
         ease: "Cubic.Out",
         onComplete: () => slash.destroy(),
       });
+
+      // Visible gleaming crystal sword blade swinging through the arc
+      const blade = this.add.graphics().setPosition(fxX - 8, fxY + 6).setDepth(8.9);
+      blade.fillStyle(0xfacc15, 1);
+      blade.fillRect(-3, -6, 6, 12);
+      blade.fillStyle(0x92400e, 1);
+      blade.fillRect(-10, -2, 8, 4);
+      blade.fillStyle(0xe0f2fe, 1);
+      blade.fillTriangle(3, -5, big ? 56 : 46, 0, 3, 5);
+      blade.lineStyle(2, color, 0.95);
+      blade.strokeTriangle(3, -5, big ? 56 : 46, 0, 3, 5);
+      blade.setAngle(-76);
+      this.tweens.add({
+        targets: blade,
+        angle: 56,
+        alpha: 0,
+        duration: 240,
+        ease: "Cubic.Out",
+        onComplete: () => blade.destroy(),
+      });
+
+      // Spark burst
+      for (let i = 0; i < 6; i += 1) {
+        const sparkAngle = -0.7 + i * 0.28;
+        const spark = this.add
+          .circle(fxX + 18, fxY, big ? 4.5 : 3.5, i % 2 === 0 ? 0xffffff : color, 0.95)
+          .setDepth(9);
+        this.tweens.add({
+          targets: spark,
+          x: fxX + 46 + i * 7,
+          y: fxY + Math.sin(sparkAngle) * 36,
+          alpha: 0,
+          scale: 0.2,
+          duration: 240 + i * 25,
+          ease: "Quad.Out",
+          onComplete: () => spark.destroy(),
+        });
+      }
       return;
     }
 

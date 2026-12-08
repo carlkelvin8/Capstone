@@ -117,10 +117,16 @@ export class CharacterAnimationController {
 
     switch (state) {
       case "idle": {
+        this.sprite.setPosition(this.baseX, this.baseY);
+        this.sprite.setAngle(-1.5 * direction);
+        this.sprite.setScale(this.baseScale * 1.02, this.baseScale * 0.98);
         this.activeTween = this.scene.tweens.add({
           targets: this.sprite,
-          scaleY: this.baseScale * 1.03,
-          duration: 680,
+          y: this.baseY - 6,
+          angle: 1.5 * direction,
+          scaleX: this.baseScale * 0.98,
+          scaleY: this.baseScale * 1.04,
+          duration: 620,
           yoyo: true,
           repeat: -1,
           ease: "Sine.InOut",
@@ -130,9 +136,11 @@ export class CharacterAnimationController {
       case "walk": {
         this.activeTween = this.scene.tweens.add({
           targets: this.sprite,
-          scaleY: this.baseScale * 1.05,
-          angle: 2.5 * direction,
-          duration: 180,
+          y: this.baseY - 5,
+          scaleY: this.baseScale * 1.06,
+          scaleX: this.baseScale * 0.96,
+          angle: 3.5 * direction,
+          duration: 165,
           yoyo: true,
           repeat: -1,
           ease: "Sine.InOut",
@@ -142,9 +150,10 @@ export class CharacterAnimationController {
       case "jump": {
         this.activeTween = this.scene.tweens.add({
           targets: this.sprite,
-          scaleY: this.baseScale * 1.08,
-          scaleX: this.baseScale * 0.94,
-          duration: 160,
+          scaleY: this.baseScale * 1.1,
+          scaleX: this.baseScale * 0.92,
+          angle: -5 * direction,
+          duration: 150,
           ease: "Quad.Out",
         });
         break;
@@ -152,29 +161,63 @@ export class CharacterAnimationController {
       case "fall": {
         this.activeTween = this.scene.tweens.add({
           targets: this.sprite,
-          scaleY: this.baseScale * 0.95,
-          scaleX: this.baseScale * 1.04,
-          duration: 160,
+          scaleY: this.baseScale * 0.94,
+          scaleX: this.baseScale * 1.05,
+          angle: 4 * direction,
+          duration: 150,
           ease: "Quad.In",
         });
         break;
       }
       case "attack": {
-        this.sprite.setTint(parseHexColor(this.character.attackStyle.effectColorHex));
+        const accentColor = parseHexColor(this.character.attackStyle.effectColorHex);
+        this.sprite.setTint(accentColor);
+        // Phase 1: Wind-up anticipation (pull back & coil)
         this.activeTween = this.scene.tweens.add({
           targets: this.sprite,
-          x: this.baseX + direction * 28,
-          scaleX: this.baseScale * 1.08,
-          scaleY: this.baseScale * 0.96,
-          duration: 150,
-          yoyo: true,
-          ease: "Power2.Out",
+          x: this.baseX - direction * 12,
+          y: this.baseY + 3,
+          angle: -11 * direction,
+          scaleX: this.baseScale * 0.92,
+          scaleY: this.baseScale * 1.07,
+          duration: 85,
+          ease: "Quad.Out",
           onComplete: () => {
             if (this.destroyed || !this.sprite.active) return;
-            this.sprite.x = this.baseX;
-            this.sprite.setScale(this.baseScale);
-            this.sprite.clearTint();
-            options?.onComplete?.();
+            this.spawnSwordSwingEffect(direction, accentColor);
+            // Phase 2: Explosive forward lunge & swing
+            this.activeTween = this.scene.tweens.add({
+              targets: this.sprite,
+              x: this.baseX + direction * 38,
+              y: this.baseY - 10,
+              angle: 16 * direction,
+              scaleX: this.baseScale * 1.14,
+              scaleY: this.baseScale * 0.92,
+              duration: 135,
+              ease: "Back.Out",
+              onComplete: () => {
+                if (this.destroyed || !this.sprite.active) return;
+                // Phase 3: Smooth follow-through recovery
+                this.activeTween = this.scene.tweens.add({
+                  targets: this.sprite,
+                  x: this.baseX,
+                  y: this.baseY,
+                  angle: 0,
+                  scaleX: this.baseScale,
+                  scaleY: this.baseScale,
+                  duration: 150,
+                  ease: "Sine.InOut",
+                  onComplete: () => {
+                    if (this.destroyed || !this.sprite.active) return;
+                    this.sprite.setPosition(this.baseX, this.baseY);
+                    this.sprite.setScale(this.baseScale);
+                    this.sprite.setAngle(0);
+                    this.sprite.clearTint();
+                    options?.onComplete?.();
+                  },
+                });
+              },
+            });
           },
         });
         break;
@@ -220,6 +263,107 @@ export class CharacterAnimationController {
         });
         break;
       }
+    }
+  }
+
+  public playFlourish(onComplete?: () => void): void {
+    if (this.destroyed || !this.sprite.active) return;
+    this.playState("attack", {
+      force: true,
+      onComplete: () => {
+        if (!this.destroyed && this.sprite.active) {
+          this.playState("idle", { force: true });
+        }
+        onComplete?.();
+      },
+    });
+  }
+
+  private spawnSwordSwingEffect(direction: number, accentColor: number): void {
+    if (this.destroyed || this.reducedMotion || !this.scene?.add) return;
+
+    const originX = this.baseX + direction * 26;
+    const originY = this.baseY - 46;
+    const isMelee = !this.character.attackStyle.projectile || this.character.slug === "swordsman";
+
+    // Sweeping double-layered crescent slash arc
+    const slash = this.scene.add
+      .graphics()
+      .setPosition(originX, originY)
+      .setDepth(95);
+    slash.lineStyle(8, 0xffffff, 0.96);
+    slash.beginPath();
+    slash.arc(0, 0, isMelee ? 46 : 36, -Math.PI * 0.48, Math.PI * 0.44, false);
+    slash.strokePath();
+    slash.lineStyle(14, accentColor, 0.55);
+    slash.beginPath();
+    slash.arc(0, 0, isMelee ? 46 : 36, -Math.PI * 0.48, Math.PI * 0.44, false);
+    slash.strokePath();
+
+    slash.setScale(direction * 0.65, 0.65).setAngle(-58 * direction);
+
+    this.scene.tweens.add({
+      targets: slash,
+      angle: 48 * direction,
+      scaleX: direction * 1.32,
+      scaleY: 1.32,
+      alpha: 0,
+      duration: 280,
+      ease: "Cubic.Out",
+      onComplete: () => {
+        if (slash.active) slash.destroy();
+      },
+    });
+
+    // Visible gleaming sword blade swinging through the arc for melee / swordsman
+    if (isMelee) {
+      const blade = this.scene.add
+        .graphics()
+        .setPosition(originX - direction * 8, originY + 6)
+        .setDepth(96);
+      // Crossguard & hilt
+      blade.fillStyle(0xfacc15, 1);
+      blade.fillRect(-3, -6, 6, 12);
+      blade.fillStyle(0x92400e, 1);
+      blade.fillRect(-10, -2, 8, 4);
+      // Glowing crystal blade
+      blade.fillStyle(0xe0f2fe, 1);
+      blade.fillTriangle(3, -5, 48, 0, 3, 5);
+      blade.lineStyle(2, accentColor, 0.95);
+      blade.strokeTriangle(3, -5, 48, 0, 3, 5);
+
+      blade.setScale(direction, 1).setAngle(-75 * direction);
+
+      this.scene.tweens.add({
+        targets: blade,
+        angle: 55 * direction,
+        alpha: 0,
+        duration: 240,
+        ease: "Cubic.Out",
+        onComplete: () => {
+          if (blade.active) blade.destroy();
+        },
+      });
+    }
+
+    // Spark particles flying off the swing
+    for (let i = 0; i < 5; i += 1) {
+      const sparkAngle = (-0.6 + i * 0.3) * direction;
+      const spark = this.scene.add
+        .circle(originX + direction * 18, originY, 3.5, i % 2 === 0 ? 0xffffff : accentColor, 0.95)
+        .setDepth(96);
+      this.scene.tweens.add({
+        targets: spark,
+        x: originX + direction * (44 + i * 7),
+        y: originY + Math.sin(sparkAngle) * 34,
+        alpha: 0,
+        scale: 0.2,
+        duration: 240 + i * 25,
+        ease: "Quad.Out",
+        onComplete: () => {
+          if (spark.active) spark.destroy();
+        },
+      });
     }
   }
 
