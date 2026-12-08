@@ -925,6 +925,8 @@ export class OpenWorldScene extends Phaser.Scene {
 
     if (evt.kind === "hit" || evt.kind === "defeat") {
       const isDefeat = evt.kind === "defeat";
+      this.playHeroCombatAction(evt.x, evt.y, isDefeat);
+      this.recoilNearestEnemy(evt.x, evt.y);
       this.cameras.main.shake(isDefeat ? 420 : 180, isDefeat ? 0.012 : 0.006);
       if (isDefeat) {
         this.cameras.main.flash(360, 254, 240, 138, false);
@@ -967,6 +969,8 @@ export class OpenWorldScene extends Phaser.Scene {
     }
 
     if (evt.kind === "goblin") {
+      this.playHeroCombatAction(evt.x, evt.y, false);
+      this.recoilNearestEnemy(evt.x, evt.y);
       this.cameras.main.shake(150, 0.005);
       const burst = this.add
         .particles(evt.x, evt.y, "ow-spark", {
@@ -1003,7 +1007,151 @@ export class OpenWorldScene extends Phaser.Scene {
     if (evt.kind === "hurt") {
       this.cameras.main.shake(220, 0.008);
       this.cameras.main.flash(220, 239, 68, 68, false);
+      if (this.hero) {
+        this.hero.setTint(0xfca5a5);
+        this.tweens.add({
+          targets: this.hero,
+          angle: this.hero.flipX ? 12 : -12,
+          duration: 110,
+          yoyo: true,
+          repeat: 1,
+          onComplete: () => {
+            if (this.hero?.active) {
+              this.hero.clearTint();
+              this.hero.setAngle(0);
+            }
+          },
+        });
+      }
     }
+  }
+
+  private playHeroCombatAction(targetX: number, targetY: number, isVictory: boolean): void {
+    if (!this.hero || this.reducedMotion) return;
+    const slug = this.cfg.character.slug;
+    const dir = targetX >= this.hero.x ? 1 : -1;
+    this.hero.setFlipX(dir < 0);
+
+    const attackKey = `ow-hero-${slug}-attack`;
+    const victoryKey = `ow-hero-${slug}-victory`;
+    const idleKey = `ow-hero-${slug}-idle`;
+    if (this.textures.exists(attackKey)) {
+      this.hero.setTexture(attackKey);
+    }
+
+    const color = parseInt(
+      this.cfg.character.attackStyle.effectColorHex.replace("#", ""),
+      16
+    );
+    const accent = Number.isNaN(color) ? 0x38bdf8 : color;
+
+    // Lunge & swing/cast toward target
+    this.tweens.add({
+      targets: this.hero,
+      angle: dir * 14,
+      scaleX: this.hero.scaleX * 1.14,
+      scaleY: this.hero.scaleY * 0.92,
+      duration: 120,
+      yoyo: true,
+      ease: "Back.Out",
+      onComplete: () => {
+        if (!this.hero?.active) return;
+        this.hero.setAngle(0);
+        if (isVictory && this.textures.exists(victoryKey)) {
+          this.hero.setTexture(victoryKey);
+          this.time.delayedCall(900, () => {
+            if (this.hero?.active && !this.isWalking && this.textures.exists(idleKey)) {
+              this.hero.setTexture(idleKey);
+            }
+          });
+        } else if (!this.isWalking && this.textures.exists(idleKey)) {
+          this.hero.setTexture(idleKey);
+        }
+      },
+    });
+
+    // Sword crescent slash or class projectile streak from hero to target
+    if (!this.cfg.character.attackStyle.projectile || slug === "swordsman") {
+      const slash = this.add
+        .graphics()
+        .setPosition(this.hero.x + dir * 28, this.hero.y - 4)
+        .setDepth(WORLD_HEIGHT + 74);
+      slash.lineStyle(6, 0xffffff, 0.95);
+      slash.beginPath();
+      slash.arc(0, 0, 36, -Math.PI * 0.45, Math.PI * 0.42, false);
+      slash.strokePath();
+      slash.lineStyle(11, accent, 0.55);
+      slash.beginPath();
+      slash.arc(0, 0, 36, -Math.PI * 0.45, Math.PI * 0.42, false);
+      slash.strokePath();
+      slash.setScale(dir * 0.7, 0.7).setAngle(-50 * dir);
+      this.tweens.add({
+        targets: slash,
+        angle: 44 * dir,
+        scaleX: dir * 1.25,
+        scaleY: 1.25,
+        alpha: 0,
+        duration: 240,
+        ease: "Cubic.Out",
+        onComplete: () => slash.destroy(),
+      });
+    } else {
+      const bolt = this.add
+        .circle(this.hero.x + dir * 24, this.hero.y - 4, 8, accent, 0.95)
+        .setStrokeStyle(2.5, 0xffffff, 0.95)
+        .setDepth(WORLD_HEIGHT + 74);
+      this.tweens.add({
+        targets: bolt,
+        x: targetX,
+        y: targetY,
+        scale: 1.4,
+        alpha: 0,
+        duration: 220,
+        ease: "Cubic.Out",
+        onComplete: () => bolt.destroy(),
+      });
+    }
+  }
+
+  private recoilNearestEnemy(x: number, y: number): void {
+    if (this.reducedMotion) return;
+    let nearest: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | null = null;
+    let bestDist = 110;
+    for (const vis of this.goblinVisuals.values()) {
+      if (!vis.sprite.active || !vis.sprite.visible) continue;
+      const d = Math.hypot(vis.sprite.x - x, vis.sprite.y - y);
+      if (d < bestDist) {
+        bestDist = d;
+        nearest = vis.sprite;
+      }
+    }
+    for (const vis of this.monsterVisuals.values()) {
+      if (!vis.sprite.active || !vis.sprite.visible) continue;
+      const d = Math.hypot(vis.sprite.x - x, vis.sprite.y - y);
+      if (d < bestDist) {
+        bestDist = d;
+        nearest = vis.sprite;
+      }
+    }
+    if (!nearest) return;
+    const origX = nearest.x;
+    nearest.setTint(0xfef08a);
+    this.tweens.add({
+      targets: nearest,
+      x: origX + (origX >= this.hero.x ? 14 : -14),
+      angle: 10,
+      duration: 95,
+      yoyo: true,
+      repeat: 1,
+      ease: "Quad.Out",
+      onComplete: () => {
+        if (nearest?.active) {
+          nearest.x = origX;
+          nearest.setAngle(0);
+          nearest.clearTint();
+        }
+      },
+    });
   }
 
   private spawnFloatingText(x: number, y: number, text: string, color: string): void {
@@ -1447,35 +1595,51 @@ export class OpenWorldScene extends Phaser.Scene {
     }
     let runStrideLift = 0;
     if (moving) {
-      this.walkBobPhase += delta * 0.025;
+      this.walkBobPhase += delta * 0.018;
       if (!this.reducedMotion) {
-        runStrideLift = Math.abs(Math.sin(this.walkBobPhase)) * 9;
+        runStrideLift = Math.abs(Math.sin(this.walkBobPhase)) * 2.5;
         this.hero.setDisplaySize(
-          68 + Math.sin(this.walkBobPhase * 2) * 5.5,
-          68 - Math.sin(this.walkBobPhase * 2) * 5.5
+          68 + Math.sin(this.walkBobPhase * 2) * 3,
+          68 - Math.sin(this.walkBobPhase * 2) * 3
         );
       } else {
         this.hero.setDisplaySize(68, 68);
       }
     } else {
-      const breath = this.reducedMotion ? 0 : Math.sin(time * 0.0035) * 1.4;
+      const breath = this.reducedMotion ? 0 : Math.sin(time * 0.0035) * 1.2;
       this.hero.setDisplaySize(68 - breath * 0.4, 68 + breath);
     }
 
+    const wasJumping = this.jumpRemaining > 0;
     this.jumpRemaining = Math.max(0, this.jumpRemaining - delta);
+    if (wasJumping && this.jumpRemaining === 0 && !this.reducedMotion) {
+      const landRing = this.add
+        .ellipse(this.hero.x, this.hero.y + 24, 34, 12, 0xe2e8f0, 0)
+        .setStrokeStyle(2.5, 0xf8fafc, 0.75)
+        .setDepth(this.hero.y - 2);
+      this.tweens.add({
+        targets: landRing,
+        scaleX: 1.8,
+        scaleY: 1.5,
+        alpha: 0,
+        duration: 240,
+        ease: "Quad.Out",
+        onComplete: () => landRing.destroy(),
+      });
+    }
     const jumpHeight = Math.sin(Math.PI * this.jumpRemaining / 420) * 32;
     const totalLift = jumpHeight + (this.jumpRemaining > 0 ? 0 : runStrideLift);
     this.hero.setOrigin(0.5, 0.5 + totalLift / this.hero.displayHeight);
     this.heroShadow.setAlpha(1 - totalLift / 55);
-    const leanAngle = this.hero.flipX ? -7 : 7;
+    const leanAngle = this.hero.flipX ? -4 : 4;
     this.hero.setAngle(
       moving && !this.reducedMotion
-        ? leanAngle + Math.sin(this.walkBobPhase) * 6
+        ? leanAngle + Math.sin(this.walkBobPhase) * 3
         : 0
     );
     this.heroShadow.setScale(
       moving && !this.reducedMotion
-        ? Math.max(0.72, 1 - runStrideLift * 0.024)
+        ? Math.max(0.86, 1 - runStrideLift * 0.03)
         : 1
     );
     this.heroAura.setAlpha(0.36 + Math.sin(time * 0.004) * 0.09);
