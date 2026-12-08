@@ -72,12 +72,14 @@ export function BossFightQuizRunner({
 
   useEffect(() => {
     if (initialSession) return;
+    let cancelled = false;
     setErrorMessage(null);
     setPendingMessage("Preparing your assessment…");
 
     startTransition(async () => {
       try {
         const res = await startAssessmentSessionAction({ assessmentId, questId });
+        if (cancelled) return;
         if (!res.ok || !res.data) {
           setErrorMessage(`${res.error?.message ?? "Could not open this assessment."} Check your connection and try again.`);
           return;
@@ -86,9 +88,14 @@ export function BossFightQuizRunner({
         setBossBattle(res.data.bossBattle);
         setQuestionIndex(res.data.currentQuestionIndex);
       } catch {
+        if (cancelled) return;
         setErrorMessage("Could not open this assessment because the connection was interrupted. Check your connection and try again.");
       }
     });
+
+    return () => {
+      cancelled = true;
+    };
   }, [assessmentId, questId, initialSession]);
 
   function handleRetryAssessment(forceNewAttempt = true) {
@@ -205,44 +212,46 @@ export function BossFightQuizRunner({
     passingScore: session.passingScore,
   });
 
-  if (finalSummary) {
+  const activeQuestion = finalSummary ? null : session.questions[questionIndex];
+  if (!finalSummary && !activeQuestion) {
     return (
-      <div
-        className={`quest-battle-results space-y-4 text-sm ${
-          finalSummary.passed ? "is-victory" : "is-defeat"
-        }`}
-      >
-        {errorMessage ? <ErrorState title="Retry could not start" message={errorMessage} /> : null}
-        {isPending ? <ActionFeedback state="pending" message={pendingMessage} /> : null}
-        <PhaserBossArena config={arenaConfig} bossHp={bossBattle.bossHp} studentHp={bossBattle.studentHp} latestEvent={latestEvent}/>
-        <div className="quest-battle-results__summary rounded-lg border p-4 space-y-2">
-          <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-            {finalSummary.passed
-              ? `Assessment complete. You passed with ${finalSummary.scorePercent} percent.`
-              : `Assessment complete. You scored ${finalSummary.scorePercent} percent. Review your answers and retry if an attempt is available.`}
-          </p>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-base font-semibold">
-              {finalSummary.assessmentTitle}
-            </h3>
-            <Badge
-              className="quest-battle-results__badge"
-              variant={finalSummary.passed ? "default" : "destructive"}
-            >
-              {finalSummary.passed ? "Passed" : "Needs Review"}
-            </Badge>
-          </div>
-          <p className="quest-battle-results__score font-medium">
-            Academic Score: {finalSummary.scorePercent}% (
-            {finalSummary.pointsEarned}/{finalSummary.totalPoints} pts) ·
-            Required: {finalSummary.passingScore}%
-          </p>
-          <p className="quest-battle-results__meta text-xs text-muted-foreground">
-            Attempt {finalSummary.attemptNumber} of {finalSummary.maxAttempts} ·{" "}
-            Boss HP {finalSummary.bossBattle.bossHp}/
-            {finalSummary.bossBattle.bossMaxHp} · Your HP{" "}
-            {finalSummary.bossBattle.studentHp}/
-            {finalSummary.bossBattle.studentMaxHp}
+      <ErrorState
+        title="Session state error"
+        message="No remaining questions were found in this attempt."
+      />
+    );
+  }
+
+  const resultsContent = finalSummary ? (
+    <>
+      <div className="quest-battle-results__summary rounded-lg border p-4 space-y-2">
+        <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {finalSummary.passed
+            ? `Assessment complete. You passed with ${finalSummary.scorePercent} percent.`
+            : `Assessment complete. You scored ${finalSummary.scorePercent} percent. Review your answers and retry if an attempt is available.`}
+        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-base font-semibold">
+            {finalSummary.assessmentTitle}
+          </h3>
+          <Badge
+            className="quest-battle-results__badge"
+            variant={finalSummary.passed ? "default" : "destructive"}
+          >
+            {finalSummary.passed ? "Passed" : "Needs Review"}
+          </Badge>
+        </div>
+        <p className="quest-battle-results__score font-medium">
+          Academic Score: {finalSummary.scorePercent}% (
+          {finalSummary.pointsEarned}/{finalSummary.totalPoints} pts) ·
+          Required: {finalSummary.passingScore}%
+        </p>
+        <p className="quest-battle-results__meta text-xs text-muted-foreground">
+          Attempt {finalSummary.attemptNumber} of {finalSummary.maxAttempts} ·{" "}
+          Boss HP {finalSummary.bossBattle.bossHp}/
+          {finalSummary.bossBattle.bossMaxHp} · Your HP{" "}
+          {finalSummary.bossBattle.studentHp}/
+          {finalSummary.bossBattle.studentMaxHp}
           </p>
           {finalSummary.xpAwarded > 0 ? (
             <Badge className="quest-battle-results__xp" variant="secondary">
@@ -317,57 +326,63 @@ export function BossFightQuizRunner({
             ) : null}
           </div>
         </div>
-      </div>
-    );
-  }
-
-  const activeQuestion = session.questions[questionIndex];
-  if (!activeQuestion) {
-    return (
-      <ErrorState
-        title="Session state error"
-        message="No remaining questions were found in this attempt."
-      />
-    );
-  }
-
-
+      </>
+  ) : null;
 
   return (
-    <div className="quest-battle-runner space-y-4 text-sm">
-      <div className="quest-battle-runner__topline flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="quest-battle-runner__title text-base font-semibold">
-            {session.assessmentTitle}
-          </h3>
-          <p className="quest-battle-runner__meta text-xs text-muted-foreground">
-            Round {Math.min(questionIndex + 1, session.totalQuestions)} of{" "}
-            {session.totalQuestions} <span aria-hidden="true">/</span> Attempt{" "}
-            {session.attemptNumber} of {session.maxAttempts}{" "}
-            <span aria-hidden="true">/</span> Mastery{" "}
-            {session.passingScore}%
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <SfxToggleButton />
-          <Badge
-            variant="outline"
-            className="quest-battle-runner__type capitalize"
-          >
-            {activeQuestion.questionType === "true_false"
-              ? "True or False"
-              : "Multiple Choice"}
-          </Badge>
-        </div>
-      </div>
+    <div
+      className={
+        finalSummary
+          ? `quest-battle-results space-y-4 text-sm ${
+              finalSummary.passed ? "is-victory" : "is-defeat"
+            }`
+          : "quest-battle-runner space-y-4 text-sm"
+      }
+    >
+      {!finalSummary && activeQuestion ? (
+        <>
+          <div className="quest-battle-runner__topline flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="quest-battle-runner__title text-base font-semibold">
+                {session.assessmentTitle}
+              </h3>
+              <p className="quest-battle-runner__meta text-xs text-muted-foreground">
+                Round {Math.min(questionIndex + 1, session.totalQuestions)} of{" "}
+                {session.totalQuestions} <span aria-hidden="true">/</span> Attempt{" "}
+                {session.attemptNumber} of {session.maxAttempts}{" "}
+                <span aria-hidden="true">/</span> Mastery{" "}
+                {session.passingScore}%
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <SfxToggleButton />
+              <Badge
+                variant="outline"
+                className="quest-battle-runner__type capitalize"
+              >
+                {activeQuestion.questionType === "true_false"
+                  ? "True or False"
+                  : "Multiple Choice"}
+              </Badge>
+            </div>
+          </div>
 
-      {session.resumed && questionIndex > 0 && !stepOutcome ? (
-        <p
-          role="status"
-          className="quest-battle-runner__notice rounded border bg-secondary/50 px-3 py-2 text-xs"
-        >
-          Resumed saved session at Question {questionIndex + 1}.
-        </p>
+          {session.resumed && questionIndex > 0 && !stepOutcome ? (
+            <p
+              role="status"
+              className="quest-battle-runner__notice rounded border bg-secondary/50 px-3 py-2 text-xs"
+            >
+              Resumed saved session at Question {questionIndex + 1}.
+            </p>
+          ) : null}
+        </>
+      ) : null}
+
+      {finalSummary && errorMessage ? (
+        <ErrorState title="Retry could not start" message={errorMessage} />
+      ) : null}
+      {finalSummary && isPending ? (
+        <ActionFeedback state="pending" message={pendingMessage} />
       ) : null}
 
       <PhaserBossArena
@@ -376,6 +391,11 @@ export function BossFightQuizRunner({
         studentHp={bossBattle.studentHp}
         latestEvent={latestEvent}
       />
+
+      {resultsContent}
+
+      {!finalSummary && activeQuestion ? (
+        <>
 
       {errorMessage ? (
         <div className="quest-battle-runner__error">
@@ -480,6 +500,8 @@ export function BossFightQuizRunner({
           </div>
         </fieldset>
       )}
+        </>
+      ) : null}
     </div>
   );
 }
