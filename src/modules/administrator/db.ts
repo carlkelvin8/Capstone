@@ -3,6 +3,7 @@ import { createSupabaseAdminClient } from "@/shared/supabase/admin";
 import { createSupabaseServerClient } from "@/shared/supabase/server";
 import type { ProfileRow, UserRole } from "@/shared/supabase/types";
 import { buildDailyTrend } from "@/shared/utils/activity-trend";
+import { assertNoAcademicDependencies } from "@/modules/academic-management/service";
 import type { SecurityAuditLogRecord } from "@/modules/system-security/db";
 import type { UserFilterInput } from "./schemas";
 
@@ -320,44 +321,10 @@ export async function fetchAcademicOverviewCounts(): Promise<AcademicOverviewCou
   };
 }
 
-export async function countGradeLevelDependencies(
-  gradeLevelId: string
-): Promise<{ classrooms: number; learningModules: number }> {
-  const supabase = await createSupabaseServerClient();
-  const [classroomsRes, modulesRes] = await Promise.all([
-    supabase
-      .from("classrooms")
-      .select("id", { count: "exact", head: true })
-      .eq("grade_level_id", gradeLevelId),
-    supabase
-      .from("learning_modules")
-      .select("id", { count: "exact", head: true })
-      .eq("grade_level_id", gradeLevelId),
-  ]);
-
-  if (classroomsRes.error || modulesRes.error) {
-    throw new AppError(
-      "DATABASE_ERROR",
-      "Failed to verify grade level dependencies."
-    );
-  }
-
-  return {
-    classrooms: classroomsRes.count ?? 0,
-    learningModules: modulesRes.count ?? 0,
-  };
-}
-
 export async function deleteGradeLevelIfUnused(
   gradeLevelId: string
 ): Promise<void> {
-  const deps = await countGradeLevelDependencies(gradeLevelId);
-  if (deps.classrooms > 0 || deps.learningModules > 0) {
-    throw new AppError(
-      "CONFLICT",
-      "Cannot delete grade level because dependent classrooms or learning modules exist."
-    );
-  }
+  await assertNoAcademicDependencies("grade_level", gradeLevelId);
 
   const admin = createSupabaseAdminClient();
   const { error } = await admin
