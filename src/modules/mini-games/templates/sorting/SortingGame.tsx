@@ -78,7 +78,7 @@ export function SortingGame({
           {orderedItems.map((item, idx) => {
             const fb = feedbackById.get(item.id);
             return (
-              <li key={item.id} className="space-y-1.5 rounded-lg border p-3">
+              <li key={item.id} className="space-y-1.5 rounded-lg border p-3 transition-all duration-200 hover:border-primary/40">
                 <div className="flex items-center justify-between gap-3">
                   <span className="font-medium">
                     Step {idx + 1}: {item.label}
@@ -111,7 +111,13 @@ export function SortingGame({
                   </div>
                 </div>
                 {fb ? (
-                  <p className="rounded bg-secondary/50 px-2.5 py-1 text-xs">
+                  <p
+                    className={`rounded px-2.5 py-1 text-xs transition-all ${
+                      fb.correct
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 ql-mini-pop"
+                        : "bg-rose-500/15 text-rose-700 dark:text-rose-300 ql-mini-shake"
+                    }`}
+                  >
                     <strong>
                       {fb.correct ? "In order." : "Out of order."}
                     </strong>{" "}
@@ -155,7 +161,13 @@ export function SortingGame({
                   </select>
                 </div>
                 {fb ? (
-                  <p className="rounded bg-secondary/50 px-2.5 py-1 text-xs">
+                  <p
+                    className={`rounded px-2.5 py-1 text-xs transition-all ${
+                      fb.correct
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 ql-mini-pop"
+                        : "bg-rose-500/15 text-rose-700 dark:text-rose-300 ql-mini-shake"
+                    }`}
+                  >
                     <strong>
                       {fb.correct ? "Correct category." : "Wrong category."}
                     </strong>{" "}

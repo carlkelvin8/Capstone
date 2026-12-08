@@ -85,7 +85,13 @@ export function MatchingGame({
               </div>
 
               {fb ? (
-                <p className="rounded bg-secondary/50 px-2.5 py-1 text-xs">
+                <p
+                  className={`rounded px-2.5 py-1 text-xs transition-all ${
+                    fb.correct
+                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 ql-mini-pop"
+                      : "bg-rose-500/15 text-rose-700 dark:text-rose-300 ql-mini-shake"
+                  }`}
+                >
                   <strong>{fb.correct ? "Matched." : "Not matched."}</strong>{" "}
                   {fb.feedback ? (
                     <span className="text-muted-foreground">{fb.feedback}</span>

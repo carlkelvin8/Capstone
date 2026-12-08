@@ -62,7 +62,11 @@ export function MultipleChoiceGame({
                 {question.options.map((opt, optIdx) => (
                   <label
                     key={optIdx}
-                    className="flex items-center gap-2.5 rounded px-2 py-1 text-sm hover:bg-muted/40 cursor-pointer"
+                    className={`flex items-center gap-2.5 rounded px-2 py-1 text-sm cursor-pointer transition-all duration-150 ${
+                      answers[question.id] === optIdx
+                        ? "bg-primary/10 ring-1 ring-primary/40 translate-x-0.5"
+                        : "hover:bg-muted/40 hover:translate-x-0.5"
+                    }`}
                   >
                     <input
                       type="radio"
@@ -80,7 +84,13 @@ export function MultipleChoiceGame({
                 ))}
               </div>
               {fb ? (
-                <div className="rounded bg-secondary/50 px-2.5 py-2 text-sm leading-relaxed">
+                <div
+                  className={`rounded px-2.5 py-2 text-sm leading-relaxed transition-all ${
+                    fb.correct
+                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 ql-mini-pop"
+                      : "bg-rose-500/15 text-rose-700 dark:text-rose-300 ql-mini-shake"
+                  }`}
+                >
                   <span className="font-semibold">
                     {fb.correct ? "Correct." : "Incorrect."}
                   </span>{" "}

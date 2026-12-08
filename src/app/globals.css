@@ -961,7 +961,31 @@
   }
 }
 
+@keyframes ql-mini-pop {
+  0% { transform: scale(0.95); }
+  55% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+
+@keyframes ql-mini-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  45% { transform: translateX(6px); }
+  70% { transform: translateX(-4px); }
+  85% { transform: translateX(4px); }
+}
+
+.ql-mini-pop {
+  animation: ql-mini-pop 340ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ql-mini-shake {
+  animation: ql-mini-shake 380ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .ql-mini-pop,
+  .ql-mini-shake,
   .quest-battle-runner__option,
   .quest-battle-runner__attack,
   .quest-battle-runner__advance,
