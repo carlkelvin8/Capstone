@@ -12,7 +12,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/shared/ui/table";
-import { ASSESSMENTS_ROUTES } from "@/modules/assessments/routes";
 import { requireRole } from "@/modules/authentication/auth";
 import { PerformanceTrendBars } from "@/modules/progress-monitoring/components/PerformanceTrendBars";
 import { TeacherProgressFilters } from "@/modules/progress-monitoring/components/TeacherProgressFilters";
@@ -212,7 +211,7 @@ export default async function TeacherAssessmentAnalysisRoute({
                     <TableCell className="text-right">
                       <Button asChild size="sm" variant="outline">
                         <Link
-                          href={ASSESSMENTS_ROUTES.studentResult(
+                          href={PROGRESS_MONITORING_ROUTES.teacherSubmission(
                             sub.submissionId
                           )}
                         >

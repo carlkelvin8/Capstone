@@ -430,14 +430,12 @@ export async function getStudentAssessmentResultDetail(
     );
   }
 
-  const subs = await fetchStudentSubmissionsForAssessment(
-    row.student_id,
-    row.assessment_id
-  );
   const maxAttempts = row.assessment?.max_attempts ?? 3;
   const bossMaxHp = row.assessment?.boss_max_hp ?? 100;
   const studentMaxHp = row.assessment?.student_max_hp ?? 100;
-  const anyPassed = subs.some((s) => s.passed);
+  const subs = role === "student"
+    ? await fetchStudentSubmissionsForAssessment(row.student_id, row.assessment_id)
+    : null;
 
   return {
     submissionId: row.id,
@@ -452,7 +450,7 @@ export async function getStudentAssessmentResultDetail(
     totalPoints: row.total_points,
     scorePercent: row.score_percent,
     passed: row.passed,
-    canRetry: !anyPassed && subs.length < maxAttempts,
+    canRetry: Boolean(subs && subs.length < maxAttempts && !subs.some((s) => s.passed)),
     xpAwarded: 0,
     showExplanations: row.assessment?.show_explanations ?? true,
     bossBattle: {
