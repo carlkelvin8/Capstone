@@ -1,4 +1,4 @@
-import { isSupabaseConfigured } from "@/shared/config/env";
+import { isSqliteMode, isSupabaseConfigured } from "@/shared/config/env";
 import { AppError } from "@/shared/errors/app-error";
 import type {
   AssessmentType,
@@ -31,9 +31,17 @@ import {
   type ScopedClassroomRaw,
 } from "./db";
 import {
+  analyticsIdSchema,
   teacherProgressFilterSchema,
+  teacherStudentDetailPageSchema,
   type TeacherProgressFilterInput,
 } from "./schemas";
+import {
+  fetchTeacherAssessmentAnalysis,
+  fetchTeacherClassProgress,
+  fetchTeacherProgressOverview,
+  fetchTeacherStudentProgress,
+} from "./teacher-db";
 import type {
   ClassroomCompletionSummaryRow,
   IncompleteActivityItem,
@@ -111,6 +119,20 @@ export async function getTeacherProgressOverview(
       page: filters.page,
       pageSize: filters.pageSize,
       trend: [],
+    };
+  }
+
+  if (!isSqliteMode()) {
+    const [overview, thresholds] = await Promise.all([
+      fetchTeacherProgressOverview(filters),
+      getConfiguredLevelThresholds(),
+    ]);
+    return {
+      ...overview,
+      studentRows: overview.studentRows.map((row) => ({
+        ...row,
+        level: computeLevelFromXp(row.verifiedXp, thresholds).level,
+      })),
     };
   }
 
@@ -384,6 +406,24 @@ export async function getTeacherClassroomAnalytics(
   }
 
   const filters = teacherProgressFilterSchema.parse(rawFilters);
+  if (!analyticsIdSchema.safeParse(classroomId).success) {
+    throw new AppError("NOT_FOUND", "Classroom not found or access denied.");
+  }
+  if (!isSqliteMode()) {
+    const [analytics, thresholds] = await Promise.all([
+      fetchTeacherClassProgress(classroomId, filters),
+      getConfiguredLevelThresholds(),
+    ]);
+    if (!analytics) throw new AppError("NOT_FOUND", "Classroom not found or access denied.");
+    return {
+      ...analytics,
+      studentRows: analytics.studentRows.map((row) => ({
+        ...row,
+        level: computeLevelFromXp(row.verifiedXp, thresholds).level,
+      })),
+    };
+  }
+
   const [snapshot, thresholds] = await Promise.all([
     fetchTeacherAnalyticsSnapshot(actorId, role!),
     getConfiguredLevelThresholds(),
@@ -502,6 +542,9 @@ export async function getTeacherClassroomAnalytics(
   );
 
   const from = (filters.page - 1) * filters.pageSize;
+  const activityPageSize = 15;
+  const activityPage = Math.min(filters.activityPage, Math.max(1, Math.ceil(incompleteActivities.length / activityPageSize)));
+  const activityStart = (activityPage - 1) * activityPageSize;
 
   return {
     classroom: {
@@ -526,7 +569,10 @@ export async function getTeacherClassroomAnalytics(
     totalStudents: filteredRows.length,
     page: filters.page,
     pageSize: filters.pageSize,
-    incompleteActivities: incompleteActivities.slice(0, 40),
+    incompleteActivities: incompleteActivities.slice(activityStart, activityStart + activityPageSize),
+    totalIncompleteActivities: incompleteActivities.length,
+    activityPage,
+    activityPageSize,
     trend: buildAssessmentPerformanceTrend(
       classSubs.map((s) => ({
         scorePercent: s.score_percent,
@@ -688,11 +734,29 @@ function buildStudentQuestAndSubjectAnalytics(params: {
 export async function getTeacherStudentAnalyticsDetail(
   actorId: string,
   role: UserRole | null,
-  studentId: string
+  studentId: string,
+  rawPages: { questPage?: unknown; attemptPage?: unknown } = {},
 ): Promise<TeacherStudentAnalyticsDetail> {
   assertTeacherAnalyticsAccess(role);
   if (!isSupabaseConfigured()) {
     throw new AppError("CONFIGURATION_ERROR", "Supabase is not configured.");
+  }
+
+  if (!analyticsIdSchema.safeParse(studentId).success) {
+    throw new AppError("NOT_FOUND", "Student profile not found.");
+  }
+  const pages = teacherStudentDetailPageSchema.parse(rawPages);
+  if (!isSqliteMode()) {
+    const [detail, thresholds] = await Promise.all([
+      fetchTeacherStudentProgress(studentId, pages.questPage, pages.attemptPage),
+      getConfiguredLevelThresholds(),
+    ]);
+    if (!detail) {
+      assertTeacherAuthorizedForStudent(role, 0);
+      throw new AppError("NOT_FOUND", "Student profile not found.");
+    }
+    const level = computeLevelFromXp(detail.totalXp, thresholds);
+    return { ...detail, level: level.level, levelTitle: level.levelTitle ?? `Level ${level.level}` };
   }
 
   const [bundle, thresholds] = await Promise.all([
@@ -738,6 +802,11 @@ export async function getTeacherStudentAnalyticsDetail(
     0
   );
   const levelInfo = computeLevelFromXp(totalXp, thresholds);
+  const detailPageSize = 15;
+  const questPage = Math.min(pages.questPage, Math.max(1, Math.ceil(computed.questActivities.length / detailPageSize)));
+  const attemptPage = Math.min(pages.attemptPage, Math.max(1, Math.ceil(computed.assessmentAttempts.length / detailPageSize)));
+  const questStart = (questPage - 1) * detailPageSize;
+  const attemptStart = (attemptPage - 1) * detailPageSize;
 
   return {
     student: {
@@ -758,8 +827,11 @@ export async function getTeacherStudentAnalyticsDetail(
     overallCompletionPercent: computed.overallCompletionPercent,
     assessmentStats: computed.assessmentStats,
     subjectSummaries: computed.subjectSummaries,
-    questActivities: computed.questActivities,
-    assessmentAttempts: computed.assessmentAttempts,
+    questActivities: computed.questActivities.slice(questStart, questStart + detailPageSize),
+    assessmentAttempts: computed.assessmentAttempts.slice(attemptStart, attemptStart + detailPageSize),
+    questPage,
+    attemptPage,
+    detailPageSize,
   };
 }
 
@@ -783,6 +855,8 @@ export async function getTeacherAssessmentAnalytics(
       trend: [],
     };
   }
+
+  if (!isSqliteMode()) return fetchTeacherAssessmentAnalysis(filters);
 
   const snapshot = await fetchTeacherAnalyticsSnapshot(actorId, role!);
 

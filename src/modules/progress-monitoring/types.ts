@@ -80,6 +80,9 @@ export interface TeacherClassroomAnalyticsData {
   page: number;
   pageSize: number;
   incompleteActivities: IncompleteActivityItem[];
+  totalIncompleteActivities: number;
+  activityPage: number;
+  activityPageSize: number;
   trend: DailyPerformanceTrendPoint[];
 }
 
@@ -146,6 +149,9 @@ export interface TeacherStudentAnalyticsDetail {
   subjectSummaries: StudentSubjectAnalyticsSummary[];
   questActivities: StudentQuestActivityDetail[];
   assessmentAttempts: StudentAssessmentRecordRow[];
+  questPage: number;
+  attemptPage: number;
+  detailPageSize: number;
 }
 
 export interface TeacherAssessmentAnalysisItem {

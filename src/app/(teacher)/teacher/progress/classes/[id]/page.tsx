@@ -14,12 +14,13 @@ import {
 } from "@/shared/ui/table";
 import { requireRole } from "@/modules/authentication/auth";
 import { PerformanceTrendBars } from "@/modules/progress-monitoring/components/PerformanceTrendBars";
+import { ProgressPagination } from "@/modules/progress-monitoring/components/ProgressPagination";
 import { PROGRESS_MONITORING_ROUTES } from "@/modules/progress-monitoring/routes";
 import { getTeacherClassroomAnalytics } from "@/modules/progress-monitoring/service";
 
 interface Props {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ q?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; activityPage?: string }>;
 }
 
 export default async function TeacherClassAnalyticsRoute({
@@ -37,10 +38,16 @@ export default async function TeacherClassAnalyticsRoute({
     {
       q: sp.q,
       page: sp.page ? Number(sp.page) : 1,
+      activityPage: sp.activityPage ? Number(sp.activityPage) : 1,
     }
   );
 
-  const totalPages = Math.max(1, Math.ceil(data.totalStudents / data.pageSize));
+  const path = PROGRESS_MONITORING_ROUTES.teacherClass(data.classroom.id);
+  const query = {
+    ...(typeof sp.q === "string" && sp.q ? { q: sp.q } : {}),
+    page: String(data.page),
+    activityPage: String(data.activityPage),
+  };
 
   return (
     <div className="space-y-6">
@@ -95,8 +102,8 @@ export default async function TeacherClassAnalyticsRoute({
         </Card>
       </div>
 
-      <section className="space-y-3">
-        <h2 className="text-base font-semibold">
+      <section id="student-progress" className="scroll-mt-24 space-y-3" aria-labelledby="student-progress-title">
+        <h2 id="student-progress-title" className="text-base font-semibold">
           Student Progress ({data.totalStudents})
         </h2>
         {data.studentRows.length === 0 ? (
@@ -155,35 +162,15 @@ export default async function TeacherClassAnalyticsRoute({
                 ))}
               </TableBody>
             </Table>
-            {totalPages > 1 ? (
-              <div className="flex justify-end gap-2">
-                {data.page > 1 ? (
-                  <Button asChild size="sm" variant="outline">
-                    <Link
-                      href={`${PROGRESS_MONITORING_ROUTES.teacherClass(data.classroom.id)}?page=${data.page - 1}`}
-                    >
-                      Previous
-                    </Link>
-                  </Button>
-                ) : null}
-                {data.page < totalPages ? (
-                  <Button asChild size="sm" variant="outline">
-                    <Link
-                      href={`${PROGRESS_MONITORING_ROUTES.teacherClass(data.classroom.id)}?page=${data.page + 1}`}
-                    >
-                      Next
-                    </Link>
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
+            <ProgressPagination path={path} query={query} section="student-progress" label="students"
+              pageParam="page" page={data.page} pageSize={data.pageSize} total={data.totalStudents} />
           </>
         )}
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-base font-semibold">
-          Incomplete Learning Activities ({data.incompleteActivities.length})
+      <section id="incomplete-activities" className="scroll-mt-24 space-y-3" aria-labelledby="incomplete-activities-title">
+        <h2 id="incomplete-activities-title" className="text-base font-semibold">
+          Incomplete Learning Activities ({data.totalIncompleteActivities})
         </h2>
         {data.incompleteActivities.length === 0 ? (
           <EmptyState
@@ -200,8 +187,8 @@ export default async function TeacherClassAnalyticsRoute({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.incompleteActivities.map((item, idx) => (
-                <TableRow key={`${item.studentId}-${item.questId}-${idx}`}>
+              {data.incompleteActivities.map((item) => (
+                <TableRow key={`${item.studentId}-${item.questId}`}>
                   <TableCell className="font-medium">
                     {item.studentName}
                   </TableCell>
@@ -216,6 +203,9 @@ export default async function TeacherClassAnalyticsRoute({
             </TableBody>
           </Table>
         )}
+        <ProgressPagination path={path} query={query} section="incomplete-activities" label="incomplete activities"
+          pageParam="activityPage" page={data.activityPage} pageSize={data.activityPageSize}
+          total={data.totalIncompleteActivities} />
       </section>
 
       <Card>
