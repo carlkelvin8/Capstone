@@ -144,6 +144,32 @@ export class BossBattleScene extends Phaser.Scene {
       onComplete: () => this.characterController?.playState("idle", { force: true }),
     });
 
+    if (!this.cfg.reducedMotion && this.cfg.character.slug === "swordsman") {
+      const slash = this.add
+        .graphics()
+        .setPosition(this.studentSprite.x + 34, this.studentSprite.y - 54)
+        .setDepth(95);
+      slash.lineStyle(7, 0xffffff, 0.96);
+      slash.beginPath();
+      slash.arc(0, 0, 42, -Math.PI * 0.45, Math.PI * 0.42, false);
+      slash.strokePath();
+      slash.lineStyle(12, 0x38bdf8, 0.55);
+      slash.beginPath();
+      slash.arc(0, 0, 42, -Math.PI * 0.45, Math.PI * 0.42, false);
+      slash.strokePath();
+      slash.setAngle(-32).setScale(0.7);
+      this.tweens.add({
+        targets: slash,
+        angle: 28,
+        scaleX: 1.25,
+        scaleY: 1.25,
+        alpha: 0,
+        duration: 280,
+        ease: "Cubic.Out",
+        onComplete: () => slash.destroy(),
+      });
+    }
+
     this.effectsController?.playStrike({
       fromX: this.studentSprite.x + 28,
       fromY: this.studentSprite.y - 54,
