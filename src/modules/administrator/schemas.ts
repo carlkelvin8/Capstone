@@ -1,11 +1,11 @@
 import { z } from "zod";
 
 export const userFilterSchema = z.object({
-  q: z.string().trim().max(100).optional().default(""),
-  role: z.enum(["all", "admin", "teacher", "student"]).optional().default("all"),
-  status: z.enum(["all", "active", "inactive"]).optional().default("all"),
-  page: z.coerce.number().int().min(1).optional().default(1),
-  pageSize: z.coerce.number().int().min(5).max(50).optional().default(10),
+  q: z.string().trim().max(100).catch(""),
+  role: z.enum(["all", "admin", "teacher", "student"]).catch("all"),
+  status: z.enum(["all", "active", "inactive"]).catch("all"),
+  page: z.coerce.number().int().min(1).catch(1),
+  pageSize: z.coerce.number().int().min(5).max(50).catch(10),
 });
 
 export const createAdminUserSchema = z.object({
@@ -35,9 +35,9 @@ export const toggleUserStatusSchema = z.object({
 });
 
 export const auditLogQuerySchema = z.object({
-  action: z.string().trim().max(80).optional().default(""),
-  page: z.coerce.number().int().min(1).optional().default(1),
-  pageSize: z.coerce.number().int().min(10).max(100).optional().default(20),
+  action: z.string().trim().max(80).catch(""),
+  page: z.coerce.number().int().min(1).catch(1),
+  pageSize: z.coerce.number().int().min(10).max(100).catch(20),
 });
 
 export type UserFilterInput = z.infer<typeof userFilterSchema>;
