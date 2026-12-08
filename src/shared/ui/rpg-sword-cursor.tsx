@@ -36,6 +36,8 @@ export function RpgSwordCursor() {
     pathname.startsWith("/admin") || pathname.startsWith("/teacher");
   const pointerRef = useRef<HTMLDivElement>(null);
   const slashTimerRef = useRef<number | null>(null);
+  const slashRafRef = useRef<number | null>(null);
+  const burstTimersRef = useRef<Set<number>>(new Set());
   const burstSeqRef = useRef(0);
   const [enabled, setEnabled] = useState(false);
   const [bursts, setBursts] = useState<SlashHitBurst[]>([]);
@@ -91,10 +93,17 @@ export function RpgSwordCursor() {
       pointer.style.transform = `translate3d(${e.clientX - 4}px, ${e.clientY - 4}px, 0)`;
       pointer.dataset.visible = isTextInputElement(e.target) ? "false" : "true";
 
-      // Restart slash animation cleanly even on rapid clicks
+      // Restart slash animation cleanly without forcing synchronous layout reflow
       pointer.dataset.slashing = "false";
-      void pointer.offsetWidth;
-      pointer.dataset.slashing = "true";
+      if (slashRafRef.current !== null) {
+        window.cancelAnimationFrame(slashRafRef.current);
+      }
+      slashRafRef.current = window.requestAnimationFrame(() => {
+        slashRafRef.current = null;
+        if (pointerRef.current) {
+          pointerRef.current.dataset.slashing = "true";
+        }
+      });
 
       if (slashTimerRef.current !== null) {
         window.clearTimeout(slashTimerRef.current);
@@ -109,9 +118,11 @@ export function RpgSwordCursor() {
       burstSeqRef.current += 1;
       const id = burstSeqRef.current;
       setBursts((prev) => [...prev.slice(-4), { id, x: e.clientX, y: e.clientY }]);
-      window.setTimeout(() => {
+      const burstTimer = window.setTimeout(() => {
+        burstTimersRef.current.delete(burstTimer);
         setBursts((prev) => prev.filter((item) => item.id !== id));
       }, 400);
+      burstTimersRef.current.add(burstTimer);
     };
 
     const onMouseLeave = () => {
@@ -122,10 +133,18 @@ export function RpgSwordCursor() {
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
     document.addEventListener("mouseleave", onMouseLeave);
 
+    const activeBurstTimers = burstTimersRef.current;
     return () => {
       if (slashTimerRef.current !== null) {
         window.clearTimeout(slashTimerRef.current);
       }
+      if (slashRafRef.current !== null) {
+        window.cancelAnimationFrame(slashRafRef.current);
+      }
+      for (const timer of activeBurstTimers) {
+        window.clearTimeout(timer);
+      }
+      activeBurstTimers.clear();
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("mouseleave", onMouseLeave);
@@ -152,7 +171,7 @@ export function RpgSwordCursor() {
             {/* Crescent Sword Slash Wave */}
             <path
               d="M16 58C22 28 46 14 70 20C52 24 34 38 24 66L16 58Z"
-              fill="url(#slashWaveGrad)"
+              fill={`url(#slashWaveGrad-${burst.id})`}
             />
             {/* Crisp RPG Hit Cross */}
             <path
@@ -163,7 +182,7 @@ export function RpgSwordCursor() {
             />
             <defs>
               <linearGradient
-                id="slashWaveGrad"
+                id={`slashWaveGrad-${burst.id}`}
                 x1="16"
                 y1="62"
                 x2="70"

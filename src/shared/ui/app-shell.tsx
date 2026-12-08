@@ -474,7 +474,7 @@ export function AppShell({
         </nav>
       </header>
 
-      <main id="main-content" key={pathname} tabIndex={-1} className="portal-main rpg-route-content w-full flex-1 px-4 py-5 sm:px-7">{children}</main>
+      <main id="main-content" tabIndex={-1} className="portal-main rpg-route-content w-full flex-1 px-4 py-5 sm:px-7">{children}</main>
       <SaveConfirmation />
       {signOutConfirmDialog}
     </div>
