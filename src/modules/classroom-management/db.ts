@@ -119,37 +119,49 @@ export async function queryClassroomStudentsPaginated(
   filters: ClassStudentFilterInput
 ): Promise<{ students: ProfileRow[]; totalCount: number }> {
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
+  const { data: enrollments, error: enrollError } = await supabase
     .from("classroom_enrollments")
-    .select(
-      "student:profiles!classroom_enrollments_student_id_fkey(id, email, full_name, role, avatar_url, is_active, created_at, updated_at)"
-    )
+    .select("student_id")
     .eq("classroom_id", classroomId);
+
+  if (enrollError) {
+    throw new AppError("DATABASE_ERROR", "Failed to load enrolled students.");
+  }
+
+  const studentIds = ((enrollments ?? []) as Array<{ student_id: string }>).map(
+    (row) => row.student_id
+  );
+  if (studentIds.length === 0) {
+    return { students: [], totalCount: 0 };
+  }
+
+  const from = (filters.page - 1) * filters.pageSize;
+  const to = from + filters.pageSize - 1;
+
+  let query = supabase
+    .from("profiles")
+    .select(
+      "id, email, full_name, role, avatar_url, is_active, created_at, updated_at",
+      { count: "exact" }
+    )
+    .in("id", studentIds);
+
+  if (filters.q) {
+    const escaped = filters.q.replace(/[%_]/g, "\\$&");
+    query = query.or(`full_name.ilike.%${escaped}%,email.ilike.%${escaped}%`);
+  }
+
+  const { data, count, error } = await query
+    .order("full_name", { ascending: true })
+    .range(from, to);
 
   if (error) {
     throw new AppError("DATABASE_ERROR", "Failed to load enrolled students.");
   }
 
-  let students = (data ?? [])
-    .map((row) => (row as unknown as { student: ProfileRow | null }).student)
-    .filter((s): s is ProfileRow => Boolean(s));
-
-  if (filters.q) {
-    const q = filters.q.toLowerCase();
-    students = students.filter(
-      (s) =>
-        s.full_name.toLowerCase().includes(q) ||
-        s.email.toLowerCase().includes(q)
-    );
-  }
-
-  students.sort((a, b) => a.full_name.localeCompare(b.full_name));
-
-  const totalCount = students.length;
-  const from = (filters.page - 1) * filters.pageSize;
   return {
-    students: students.slice(from, from + filters.pageSize),
-    totalCount,
+    students: (data ?? []) as ProfileRow[],
+    totalCount: count ?? 0,
   };
 }
 
