@@ -347,6 +347,11 @@ export async function changePasswordAction(
       throw new AppError("UNAUTHORIZED", "Session expired. Please sign in again.");
     }
 
+    await assertDistributedAuthRateLimit("change_password", session.userId, {
+      maxAttempts: 5,
+      windowMs: 15 * 60_000,
+    });
+
     const parsed = changePasswordSchema.safeParse({
       password: formData.get("password"),
       confirmPassword: formData.get("confirmPassword"),
@@ -387,6 +392,11 @@ export async function inviteAccountAction(
     if (!session) {
       throw new AppError("UNAUTHORIZED", "Authentication is required.");
     }
+
+    await assertDistributedAuthRateLimit("invite_account", session.userId, {
+      maxAttempts: 20,
+      windowMs: 15 * 60_000,
+    });
 
     const parsed = inviteAccountSchema.safeParse({
       fullName: formData.get("fullName"),

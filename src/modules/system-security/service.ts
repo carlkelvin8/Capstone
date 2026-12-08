@@ -20,7 +20,17 @@ export async function recordSecurityEvent(input: AuditActionInput): Promise<void
     return;
   }
 
-  await insertAuditLog(parsed.data);
+  try {
+    await insertAuditLog(parsed.data);
+  } catch (error) {
+    if (error instanceof AppError && error.code === "CONFIGURATION_ERROR") {
+      console.warn(
+        "[security-audit] Skipping audit log write because SUPABASE_SERVICE_ROLE_KEY is not configured."
+      );
+      return;
+    }
+    throw error;
+  }
 }
 
 export async function getSecurityAuditLogs(

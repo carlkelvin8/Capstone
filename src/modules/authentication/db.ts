@@ -126,12 +126,16 @@ export async function inviteAndProvisionAccount(
     );
   }
 
-  await admin.from("account_invitations").insert({
+  const { error: inviteLogError } = await admin.from("account_invitations").insert({
     email,
     full_name: fullName,
     role,
     invited_by: actorId,
   });
+
+  if (inviteLogError) {
+    console.error("[auth] Failed to record account invitation:", inviteLogError.message);
+  }
 
   return { invitedUserId: data.user.id };
 }
