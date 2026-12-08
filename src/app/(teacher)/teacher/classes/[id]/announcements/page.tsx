@@ -1,6 +1,6 @@
 import { requireRole } from "@/modules/authentication/auth";
 import { getAuthorizedTeacherClassroom } from "@/modules/classroom-management/service";
-import { listClassUpdates, goalProgress } from "@/modules/classroom-management/school-tools";
+import { listClassUpdates, batchGoalProgress } from "@/modules/classroom-management/school-tools";
 import { SchoolUpdateForm } from "@/modules/classroom-management/components/SchoolUpdateForm";
 import { ClassroomSubNav } from "@/modules/classroom-management/components/ClassroomSubNav";
 import { createSupabaseServerClient } from "@/shared/supabase/server";
@@ -24,6 +24,6 @@ export default async function AnnouncementsPage({ params }: {
     if (quests.error || assessments.error)
         throw new Error("Unable to load published content.");
     const goals = entries.filter(e => e.kind === "goal");
-    const progress = await Promise.all(goals.map(goalProgress));
+    const progress = await batchGoalProgress(goals);
     return <div className="space-y-6"><PageHeader title={`${classroom.name}: Announcements & Schedule`} description="Post class updates, set mission dates, and track weekly co-op XP goals."/><ClassroomSubNav classroomId={id}/>{goals.map((g, i) => <p key={g.id} className="rounded border p-3">{g.title}: {progress[i]} / {g.amount} XP</p>)}<SchoolUpdateForm classroomId={id} entries={entries} quests={quests.data ?? []} assessments={assessments.data ?? []}/></div>;
 }

@@ -21,7 +21,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (!isSupabaseConfigured()) {
-    return { response, user: null, role: null };
+    return { response, user: null, role: null, isActive: false };
   }
 
   const supabase = createServerClient(

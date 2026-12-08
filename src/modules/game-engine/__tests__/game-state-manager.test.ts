@@ -56,3 +56,22 @@ it("does not acknowledge an HTTP failure and retries the checkpoint on flush", a
   await manager.flush(next);
   expect(fetchState).toHaveBeenCalledTimes(2);
 });
+
+it("stops scheduled and exit saves when world access is rejected", async () => {
+  const manager = new GameStateManager("world", "player", spawn);
+  fetchState.mockResolvedValueOnce(new Response(null, { status: 403 }));
+  await manager.flush({ ...spawn, playerX: 160 });
+  vi.advanceTimersByTime(30_000);
+  manager.checkpoint({ ...spawn, playerX: 220 });
+  await manager.flush({ ...spawn, playerX: 240 });
+  expect(fetchState).toHaveBeenCalledTimes(1);
+});
+
+it("does not save fresh progress after an unauthorized load", async () => {
+  const manager = new GameStateManager("world", "player", spawn);
+  fetchState.mockResolvedValueOnce(new Response(null, { status: 401 }));
+  expect(await manager.load()).toBeNull();
+  await manager.flush({ ...spawn, playerX: 220 });
+  expect(fetchState).toHaveBeenCalledTimes(1);
+  expect(localStorage.length).toBe(0);
+});

@@ -46,7 +46,7 @@ export async function AdminAcademicsPage({
     {
       title: "Boss Characters",
       description: "Configure subject-themed boss guardians, artwork, and visual effects.",
-      count: 3,
+      count: counts.bossesCount,
       href: "/admin/academics/bosses",
       cta: "Open bosses",
     },

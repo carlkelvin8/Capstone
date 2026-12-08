@@ -4,27 +4,31 @@ import { expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ download: vi.fn() }));
 vi.mock("@/modules/authentication/auth", () => ({
-  getCurrentSession: async () => ({ profile: { role: "teacher" } }),
+  getCurrentSession: async () => ({
+    userId: "00000000-0000-4000-8000-000000000099",
+    profile: { role: "teacher" },
+  }),
 }));
 vi.mock("@/shared/supabase/server", () => ({
-  createSupabaseServerClient: async () => ({
-    from: () => ({
-      select: () => ({
-        eq: () => ({
-          maybeSingle: async () => ({
-            data: {
-              status: "completed",
-              from_date: "2026-12-01",
-              to_date: "2026-12-06",
-              chunk_count: 2,
-              expires_at: new Date(Date.now() + 60_000).toISOString(),
-            },
-            error: null,
-          }),
-        }),
+  createSupabaseServerClient: async () => {
+    const query = {
+      select: () => query,
+      eq: () => query,
+      maybeSingle: async () => ({
+        data: {
+          status: "completed",
+          from_date: "2026-12-01",
+          to_date: "2026-12-06",
+          chunk_count: 2,
+          expires_at: new Date(Date.now() + 60_000).toISOString(),
+        },
+        error: null,
       }),
-    }),
-  }),
+    };
+    return {
+      from: () => query,
+    };
+  },
 }));
 vi.mock("@/shared/supabase/admin", () => ({
   createSupabaseAdminClient: () => ({

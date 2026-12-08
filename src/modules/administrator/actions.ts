@@ -199,6 +199,9 @@ export async function safeDeleteGradeLevelAction(
 ): Promise<ActionResult<{ deletedId: string }>> {
   try {
     ensureReady();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(gradeLevelId)) {
+      throw new AppError("VALIDATION_ERROR", "Invalid grade level ID.");
+    }
     const session = await getCurrentSession();
     assertAdminAccess(session?.profile.role ?? null);
 

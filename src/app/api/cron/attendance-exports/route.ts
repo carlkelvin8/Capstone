@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "node:crypto";
+import { isSqliteMode } from "@/shared/config/env";
 import { createSupabaseAdminClient } from "@/shared/supabase/admin";
 import { buildAttendanceCsv } from "@/modules/attendance/csv";
 import type { AttendanceReportRow } from "@/modules/attendance/db";
@@ -65,10 +67,26 @@ async function removeExpiredExports(admin: ReturnType<typeof createSupabaseAdmin
   }
 }
 
+function isValidBearerToken(headerValue: string | null, expectedSecret: string): boolean {
+  if (!headerValue) return false;
+  const expected = `Bearer ${expectedSecret}`;
+  const a = Buffer.from(headerValue);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
 export async function GET(request: Request): Promise<Response> {
   const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret || request.headers.get("authorization") !== `Bearer ${cronSecret}`) {
+  if (!cronSecret || !isValidBearerToken(request.headers.get("authorization"), cronSecret)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (isSqliteMode()) {
+    return Response.json(
+      { claimed: false, message: "Background attendance exports are disabled in local SQLite mode." },
+      { status: 200, headers: { "Cache-Control": "no-store" } }
+    );
   }
 
   const admin = createSupabaseAdminClient();

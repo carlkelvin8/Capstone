@@ -350,6 +350,9 @@ export async function countAcademicDependencies(
         .select("id", { count: "exact", head: true })
         .eq("grade_level_id", id),
     ]);
+    if (c.error || m.error) {
+      throw new AppError("DATABASE_ERROR", "Failed to verify grade level dependencies.");
+    }
     return (c.count ?? 0) + (m.count ?? 0);
   }
 
@@ -368,6 +371,9 @@ export async function countAcademicDependencies(
         .select("id", { count: "exact", head: true })
         .eq("subject_id", id),
     ]);
+    if (c.error || m.error || w.error) {
+      throw new AppError("DATABASE_ERROR", "Failed to verify subject dependencies.");
+    }
     return (c.count ?? 0) + (m.count ?? 0) + (w.count ?? 0);
   }
 
@@ -386,13 +392,19 @@ export async function countAcademicDependencies(
         .select("id", { count: "exact", head: true })
         .eq("classroom_id", id),
     ]);
+    if (e.error || q.error || a.error) {
+      throw new AppError("DATABASE_ERROR", "Failed to verify classroom dependencies.");
+    }
     return (e.count ?? 0) + (q.count ?? 0) + (a.count ?? 0);
   }
 
-  const { count } = await supabase
+  const { count, error } = await supabase
     .from("quests")
     .select("id", { count: "exact", head: true })
     .eq("game_map_id", id);
+  if (error) {
+    throw new AppError("DATABASE_ERROR", "Failed to verify game world dependencies.");
+  }
   return count ?? 0;
 }
 

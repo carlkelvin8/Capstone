@@ -1,11 +1,11 @@
-import { CalendarDays } from "lucide-react";
+import { isSqliteMode } from "@/shared/config/env";
 import Link from "next/link";
 import { requireRole } from "@/modules/authentication/auth";
 import { AppError } from "@/shared/errors/app-error";
 import { listTeacherAttendanceClassrooms } from "@/modules/attendance/db";
 import { attendanceReportFilterSchema, getDefaultAttendanceReportRange, getSchoolDate } from "@/modules/attendance/schemas";
 import { getTeacherAttendanceReport } from "@/modules/attendance/service";
-import { AttendanceExportButton } from "@/modules/attendance/components/AttendanceExportButton";
+import { AttendanceReportExportPanel } from "@/modules/attendance/components/AttendanceReportExportPanel";
 import { Button } from "@/shared/ui/button";
 import { PageHeader } from "@/shared/ui/page-header";
 
@@ -80,9 +80,7 @@ export default async function TeacherAttendanceReportPage({ searchParams }: Prop
   const attendanceRate = countedMarks > 0 ? Math.round(((presentCount + lateCount) / countedMarks) * 100) : null;
   const exportParams = new URLSearchParams({ fromDate: filters.fromDate, toDate: filters.toDate });
   if (filters.classroomId) exportParams.set("classroomId", filters.classroomId);
-  const exportFilters = { classroomId: filters.classroomId, fromDate: filters.fromDate, toDate: filters.toDate };
   const firstPageHref = `/teacher/attendance?${exportParams.toString()}`;
-  const exportStorageKey = `attendance-export:${session.userId}:${exportParams.toString()}`;
   const nextPageHref = report?.nextCursor
     ? `/teacher/attendance?${new URLSearchParams({ ...Object.fromEntries(exportParams), cursor: report.nextCursor }).toString()}`
     : null;
@@ -94,27 +92,14 @@ export default async function TeacherAttendanceReportPage({ searchParams }: Prop
         description="Review attendance by class and date range, then export the filtered records as CSV."
       />
 
-      <form method="get" className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1.2fr)_minmax(10rem,1fr)_minmax(10rem,1fr)_auto] xl:items-end">
-        <div className="min-w-0">
-          <label htmlFor="classroomId" className="mb-1.5 block text-sm font-medium">Class</label>
-          <select id="classroomId" name="classroomId" defaultValue={filters.classroomId ?? ""} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <option value="">All my classes</option>
-            {classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.name}</option>)}
-          </select>
-        </div>
-        <div className="min-w-0">
-          <label htmlFor="fromDate" className="mb-1.5 block text-sm font-medium">From date</label>
-          <input id="fromDate" name="fromDate" type="date" max={getSchoolDate()} required defaultValue={filters.fromDate} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-        </div>
-        <div className="min-w-0">
-          <label htmlFor="toDate" className="mb-1.5 block text-sm font-medium">To date</label>
-          <input id="toDate" name="toDate" type="date" max={getSchoolDate()} required defaultValue={filters.toDate} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-        </div>
-        <div className="flex flex-wrap gap-2 sm:col-span-2 xl:col-span-1">
-          <Button type="submit" className="flex-1 sm:flex-none"><CalendarDays className="mr-2 h-4 w-4" aria-hidden="true" />Apply filters</Button>
-          <AttendanceExportButton key={exportStorageKey} storageKey={exportStorageKey} filters={exportFilters} />
-        </div>
-      </form>
+      <AttendanceReportExportPanel
+        key={firstPageHref}
+        classrooms={classrooms}
+        filters={filters}
+        schoolDate={getSchoolDate()}
+        exportDisabled={errors.length > 0}
+        showHistory={!isSqliteMode()}
+      />
 
       {errors.length > 0 ? (
         <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">

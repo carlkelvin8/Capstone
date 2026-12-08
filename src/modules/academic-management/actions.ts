@@ -161,6 +161,9 @@ export async function toggleGradeLevelStatusAction(
   nextActive: boolean
 ): Promise<ActionResult<{ id: string }>> {
   try {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+      throw new AppError("VALIDATION_ERROR", "Invalid grade level ID.");
+    }
     const session = await requireAdminSession();
     const admin = await getAdminDbClient();
     const { error } = await admin
@@ -194,6 +197,9 @@ export async function deleteGradeLevelAction(
   id: string
 ): Promise<ActionResult<{ id: string }>> {
   try {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+      throw new AppError("VALIDATION_ERROR", "Invalid grade level ID.");
+    }
     const session = await requireAdminSession();
     await assertNoAcademicDependencies("grade_level", id);
 
@@ -259,12 +265,15 @@ export async function createSubjectAction(
     }
 
     if (parsed.data.gradeLevelIds.length > 0) {
-      await admin.from("subject_grade_levels").insert(
+      const { error: linkError } = await admin.from("subject_grade_levels").insert(
         parsed.data.gradeLevelIds.map((gradeLevelId) => ({
           subject_id: data.id,
           grade_level_id: gradeLevelId,
         }))
       );
+      if (linkError) {
+        throw new AppError("DATABASE_ERROR", "Subject created, but failed to link grade levels.");
+      }
     }
 
     await recordSecurityEvent({
@@ -320,18 +329,25 @@ export async function updateSubjectAction(
       throw new AppError("DATABASE_ERROR", "Failed to update subject.");
     }
 
-    await admin
+    const { error: unlinkError } = await admin
       .from("subject_grade_levels")
       .delete()
       .eq("subject_id", parsed.data.id);
 
+    if (unlinkError) {
+      throw new AppError("DATABASE_ERROR", "Failed to update subject grade-level links.");
+    }
+
     if (parsed.data.gradeLevelIds.length > 0) {
-      await admin.from("subject_grade_levels").insert(
+      const { error: linkError } = await admin.from("subject_grade_levels").insert(
         parsed.data.gradeLevelIds.map((gradeLevelId) => ({
           subject_id: parsed.data.id,
           grade_level_id: gradeLevelId,
         }))
       );
+      if (linkError) {
+        throw new AppError("DATABASE_ERROR", "Failed to save updated subject grade-level links.");
+      }
     }
 
     await recordSecurityEvent({
@@ -355,6 +371,9 @@ export async function toggleSubjectStatusAction(
   nextActive: boolean
 ): Promise<ActionResult<{ id: string }>> {
   try {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+      throw new AppError("VALIDATION_ERROR", "Invalid subject ID.");
+    }
     const session = await requireAdminSession();
     const admin = await getAdminDbClient();
     const { error } = await admin
@@ -388,6 +407,9 @@ export async function deleteSubjectAction(
   id: string
 ): Promise<ActionResult<{ id: string }>> {
   try {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+      throw new AppError("VALIDATION_ERROR", "Invalid subject ID.");
+    }
     const session = await requireAdminSession();
     await assertNoAcademicDependencies("subject", id);
 
@@ -558,6 +580,9 @@ export async function toggleClassroomArchiveAction(
   nextArchived: boolean
 ): Promise<ActionResult<{ id: string }>> {
   try {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+      throw new AppError("VALIDATION_ERROR", "Invalid classroom ID.");
+    }
     const session = await requireAdminSession();
     const admin = await getAdminDbClient();
     const { error } = await admin
@@ -611,10 +636,16 @@ export async function enrollStudentAction(
     });
 
     if (error) {
-      throw new AppError(
-        "CONFLICT",
-        "Student is already enrolled in this classroom."
-      );
+      const isDuplicate =
+        (error as { code?: string }).code === "23505" ||
+        error.message?.toLowerCase().includes("unique");
+      if (isDuplicate) {
+        throw new AppError(
+          "CONFLICT",
+          "Student is already enrolled in this classroom."
+        );
+      }
+      throw new AppError("DATABASE_ERROR", "Failed to enroll student in classroom.");
     }
 
     await recordSecurityEvent({
@@ -637,6 +668,10 @@ export async function removeStudentEnrollmentAction(
   studentId: string
 ): Promise<ActionResult<{ classroomId: string }>> {
   try {
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuidRe.test(classroomId) || !uuidRe.test(studentId)) {
+      throw new AppError("VALIDATION_ERROR", "Invalid classroom or student ID.");
+    }
     const session = await requireAdminSession();
     const admin = await getAdminDbClient();
     const { error } = await admin

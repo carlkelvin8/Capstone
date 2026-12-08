@@ -917,6 +917,216 @@ function executeLocalRpc(
     }
   }
 
+  const grantRewardInTx = (params: {
+    studentId: string;
+    sourceType: string;
+    sourceId: string | null;
+    idempotencyKey: string | null;
+    xpOverride: number | null;
+    reason: string;
+    directBadgeId: string | null;
+  }) => {
+    const {
+      studentId,
+      sourceType,
+      sourceId,
+      idempotencyKey,
+      xpOverride,
+      reason,
+      directBadgeId,
+    } = params;
+
+    if (idempotencyKey) {
+      const dup = db
+        .prepare(
+          "SELECT id FROM student_xp_ledger WHERE student_id = ? AND idempotency_key = ? LIMIT 1"
+        )
+        .get(studentId, idempotencyKey);
+      if (dup) {
+        const sumRow = db
+          .prepare(
+            "SELECT COALESCE(SUM(xp_delta), 0) as total FROM student_xp_ledger WHERE student_id = ?"
+          )
+          .get(studentId) as { total: number };
+        const lvl = computeLevelFromXp(sumRow.total).level;
+        return {
+          xpAwarded: 0,
+          duplicatePrevented: true,
+          totalXp: sumRow.total,
+          level: lvl,
+          awardedBadgeIds: [] as string[],
+        };
+      }
+    }
+
+    let baseXp = xpOverride;
+    if (baseXp === null && sourceId) {
+      if (sourceType === "quest") {
+        const q = db
+          .prepare("SELECT xp_reward FROM quests WHERE id = ? LIMIT 1")
+          .get(sourceId) as { xp_reward: number } | undefined;
+        baseXp = q?.xp_reward ?? 0;
+      } else if (sourceType === "mini_game") {
+        const mg = db
+          .prepare("SELECT xp_reward FROM mini_games WHERE id = ? LIMIT 1")
+          .get(sourceId) as { xp_reward: number } | undefined;
+        baseXp = mg?.xp_reward ?? 0;
+      } else if (sourceType === "assessment") {
+        const a = db
+          .prepare("SELECT xp_reward FROM assessments WHERE id = ? LIMIT 1")
+          .get(sourceId) as { xp_reward: number } | undefined;
+        baseXp = a?.xp_reward ?? 0;
+      }
+    }
+
+    const settings = db
+      .prepare("SELECT * FROM gamification_settings LIMIT 1")
+      .get() as
+      | {
+          max_quest_xp?: number;
+          max_mini_game_xp?: number;
+          max_assessment_xp?: number;
+        }
+      | undefined;
+
+    let cappedBaseXp = Math.max(0, Math.round(baseXp ?? 0));
+    if (settings) {
+      if (sourceType === "quest" && typeof settings.max_quest_xp === "number") {
+        cappedBaseXp = Math.min(cappedBaseXp, settings.max_quest_xp);
+      } else if (
+        sourceType === "mini_game" &&
+        typeof settings.max_mini_game_xp === "number"
+      ) {
+        cappedBaseXp = Math.min(cappedBaseXp, settings.max_mini_game_xp);
+      } else if (
+        sourceType === "assessment" &&
+        typeof settings.max_assessment_xp === "number"
+      ) {
+        cappedBaseXp = Math.min(cappedBaseXp, settings.max_assessment_xp);
+      }
+    }
+
+    const activeEvent = db
+      .prepare(
+        "SELECT MAX(amount) AS multiplier FROM class_updates WHERE kind = 'event' AND classroom_id IS NULL AND starts_at <= ? AND ends_at > ?"
+      )
+      .get(now, now) as { multiplier: number | null };
+    const multiplier =
+      sourceType === "milestone"
+        ? 1
+        : Math.min(3, Math.max(1, activeEvent.multiplier ?? 1));
+    const xpDelta = cappedBaseXp * multiplier;
+    if (xpDelta > 0) {
+      db.prepare(
+        "INSERT INTO student_xp_ledger (id, student_id, source_type, source_id, xp_delta, idempotency_key, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      ).run(
+        randomUUID(),
+        studentId,
+        sourceType,
+        sourceId,
+        xpDelta,
+        idempotencyKey,
+        reason,
+        now
+      );
+    }
+
+    const awardedBadgeIds: string[] = [];
+    if (directBadgeId) {
+      const activeDirectBadge = db
+        .prepare("SELECT id FROM badges WHERE id = ? AND is_active = 1 LIMIT 1")
+        .get(directBadgeId) as { id: string } | undefined;
+      if (activeDirectBadge) {
+        const res = db
+          .prepare(
+            "INSERT OR IGNORE INTO student_badges (id, student_id, badge_id, awarded_at) VALUES (?, ?, ?, ?)"
+          )
+          .run(randomUUID(), studentId, directBadgeId, now);
+        if (res.changes > 0) awardedBadgeIds.push(directBadgeId);
+      }
+    }
+
+    const totalRow = db
+      .prepare(
+        "SELECT COALESCE(SUM(xp_delta), 0) as total FROM student_xp_ledger WHERE student_id = ?"
+      )
+      .get(studentId) as { total: number };
+    const questCnt = (
+      db
+        .prepare(
+          "SELECT COUNT(*) as cnt FROM student_quest_progress WHERE student_id = ? AND status = 'completed'"
+        )
+        .get(studentId) as { cnt: number }
+    ).cnt;
+    const assessCnt = (
+      db
+        .prepare(
+          "SELECT COUNT(DISTINCT assessment_id) as cnt FROM assessment_submissions WHERE student_id = ? AND passed = 1"
+        )
+        .get(studentId) as { cnt: number }
+    ).cnt;
+    const challengeCnt = (
+      db
+        .prepare(
+          "SELECT COUNT(DISTINCT mini_game_id) as cnt FROM student_minigame_attempts WHERE student_id = ? AND completed = 1"
+        )
+        .get(studentId) as { cnt: number }
+    ).cnt;
+
+    const activeBadges = db
+      .prepare("SELECT * FROM badges WHERE is_active = 1")
+      .all() as Array<{
+      id: string;
+      trigger_type: string;
+      trigger_threshold: number;
+      xp_threshold: number;
+    }>;
+
+    for (const b of activeBadges) {
+      let eligible = false;
+      if (b.trigger_type === "xp_threshold") {
+        eligible =
+          totalRow.total >= Math.max(b.trigger_threshold, b.xp_threshold);
+      } else if (b.trigger_type === "quests_completed") {
+        eligible = questCnt >= b.trigger_threshold;
+      } else if (b.trigger_type === "assessments_passed") {
+        eligible = assessCnt >= b.trigger_threshold;
+      } else if (b.trigger_type === "challenges_completed") {
+        eligible = challengeCnt >= b.trigger_threshold;
+      }
+      if (eligible) {
+        const ins = db
+          .prepare(
+            "INSERT OR IGNORE INTO student_badges (id, student_id, badge_id, awarded_at) VALUES (?, ?, ?, ?)"
+          )
+          .run(randomUUID(), studentId, b.id, now);
+        if (ins.changes > 0) awardedBadgeIds.push(b.id);
+      }
+    }
+
+    const thresholds = db
+      .prepare(
+        "SELECT level, title, min_xp FROM gamification_level_thresholds ORDER BY min_xp ASC"
+      )
+      .all() as Array<{ level: number; title: string; min_xp: number }>;
+    const level = computeLevelFromXp(
+      totalRow.total,
+      thresholds.map((t) => ({
+        level: t.level,
+        title: t.title,
+        minXp: t.min_xp,
+      }))
+    ).level;
+
+    return {
+      xpAwarded: xpDelta,
+      duplicatePrevented: false,
+      totalXp: totalRow.total,
+      level,
+      awardedBadgeIds,
+    };
+  };
+
   if (fnName === "grant_verified_gamification_reward") {
     const studentId = String(args.p_student_id ?? "");
     const sourceType = String(args.p_source_type ?? "");
@@ -933,135 +1143,17 @@ function executeLocalRpc(
 
     try {
       db.exec("BEGIN IMMEDIATE;");
-
-      if (idempotencyKey) {
-        const dup = db
-          .prepare(
-            "SELECT id FROM student_xp_ledger WHERE student_id = ? AND idempotency_key = ? LIMIT 1"
-          )
-          .get(studentId, idempotencyKey);
-        if (dup) {
-          const sumRow = db
-            .prepare(
-              "SELECT COALESCE(SUM(xp_delta), 0) as total FROM student_xp_ledger WHERE student_id = ?"
-            )
-            .get(studentId) as { total: number };
-          const lvl = computeLevelFromXp(sumRow.total).level;
-          db.exec("COMMIT;");
-          return {
-            data: {
-              xpAwarded: 0,
-              duplicatePrevented: true,
-              totalXp: sumRow.total,
-              level: lvl,
-              awardedBadgeIds: [],
-            },
-            error: null,
-          };
-        }
-      }
-
-      const activeEvent = db.prepare("SELECT MAX(amount) AS multiplier FROM class_updates WHERE kind = 'event' AND classroom_id IS NULL AND starts_at <= ? AND ends_at > ?").get(now, now) as {multiplier: number | null};
-      const multiplier = sourceType === "milestone" ? 1 : Math.min(3, Math.max(1, activeEvent.multiplier ?? 1));
-      const xpDelta = Math.max(0, Math.round(xpOverride ?? 0)) * multiplier;
-      if (xpDelta > 0) {
-        db.prepare(
-          "INSERT INTO student_xp_ledger (id, student_id, source_type, source_id, xp_delta, idempotency_key, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-        ).run(
-          randomUUID(),
-          studentId,
-          sourceType,
-          sourceId,
-          xpDelta,
-          idempotencyKey,
-          reason,
-          now
-        );
-      }
-
-      const awardedBadgeIds: string[] = [];
-      if (directBadgeId) {
-        const res = db
-          .prepare(
-            "INSERT OR IGNORE INTO student_badges (id, student_id, badge_id, awarded_at) VALUES (?, ?, ?, ?)"
-          )
-          .run(randomUUID(), studentId, directBadgeId, now);
-        if (res.changes > 0) awardedBadgeIds.push(directBadgeId);
-      }
-
-      const totalRow = db
-        .prepare(
-          "SELECT COALESCE(SUM(xp_delta), 0) as total FROM student_xp_ledger WHERE student_id = ?"
-        )
-        .get(studentId) as { total: number };
-      const questCnt = (
-        db
-          .prepare(
-            "SELECT COUNT(*) as cnt FROM student_quest_progress WHERE student_id = ? AND status = 'completed'"
-          )
-          .get(studentId) as { cnt: number }
-      ).cnt;
-      const assessCnt = (
-        db
-          .prepare(
-            "SELECT COUNT(DISTINCT assessment_id) as cnt FROM assessment_submissions WHERE student_id = ? AND passed = 1"
-          )
-          .get(studentId) as { cnt: number }
-      ).cnt;
-
-      const activeBadges = db
-        .prepare("SELECT * FROM badges WHERE is_active = 1")
-        .all() as Array<{
-        id: string;
-        trigger_type: string;
-        trigger_threshold: number;
-        xp_threshold: number;
-      }>;
-
-      for (const b of activeBadges) {
-        let eligible = false;
-        if (b.trigger_type === "xp_threshold") {
-          eligible = totalRow.total >= Math.max(b.trigger_threshold, b.xp_threshold);
-        } else if (b.trigger_type === "quests_completed") {
-          eligible = questCnt >= b.trigger_threshold;
-        } else if (b.trigger_type === "assessments_passed") {
-          eligible = assessCnt >= b.trigger_threshold;
-        }
-        if (eligible) {
-          const ins = db
-            .prepare(
-              "INSERT OR IGNORE INTO student_badges (id, student_id, badge_id, awarded_at) VALUES (?, ?, ?, ?)"
-            )
-            .run(randomUUID(), studentId, b.id, now);
-          if (ins.changes > 0) awardedBadgeIds.push(b.id);
-        }
-      }
-
-      const thresholds = db
-        .prepare(
-          "SELECT level, title, min_xp FROM gamification_level_thresholds ORDER BY min_xp ASC"
-        )
-        .all() as Array<{ level: number; title: string; min_xp: number }>;
-      const level = computeLevelFromXp(
-        totalRow.total,
-        thresholds.map((t) => ({
-          level: t.level,
-          title: t.title,
-          minXp: t.min_xp,
-        }))
-      ).level;
-
+      const result = grantRewardInTx({
+        studentId,
+        sourceType,
+        sourceId,
+        idempotencyKey,
+        xpOverride,
+        reason,
+        directBadgeId,
+      });
       db.exec("COMMIT;");
-      return {
-        data: {
-          xpAwarded: xpDelta,
-          duplicatePrevented: false,
-          totalXp: totalRow.total,
-          level,
-          awardedBadgeIds,
-        },
-        error: null,
-      };
+      return { data: result, error: null };
     } catch (err) {
       db.exec("ROLLBACK;");
       return {
@@ -1077,13 +1169,16 @@ function executeLocalRpc(
     const studentId = String(args.p_student_id ?? "");
     const questId = String(args.p_quest_id ?? "");
     try {
+      db.exec("BEGIN IMMEDIATE;");
       const quest = db
         .prepare("SELECT * FROM quests WHERE id = ? LIMIT 1")
         .get(questId) as
         | {
             id: string;
             title: string;
+            status: string;
             xp_reward: number;
+            prerequisite_quest_id: string | null;
             required_lesson_ids: string;
             mini_game_id: string | null;
             assessment_id: string | null;
@@ -1091,7 +1186,31 @@ function executeLocalRpc(
           }
         | undefined;
       if (!quest) {
+        db.exec("ROLLBACK;");
         return { data: null, error: { message: "NOT_FOUND: Quest not found." } };
+      }
+      if (quest.status !== "published") {
+        db.exec("ROLLBACK;");
+        return {
+          data: null,
+          error: { message: "FORBIDDEN: Quest is not published." },
+        };
+      }
+      if (quest.prerequisite_quest_id) {
+        const prereq = db
+          .prepare(
+            "SELECT status FROM student_quest_progress WHERE student_id = ? AND quest_id = ? LIMIT 1"
+          )
+          .get(studentId, quest.prerequisite_quest_id) as
+          | { status: string }
+          | undefined;
+        if (prereq?.status !== "completed") {
+          db.exec("ROLLBACK;");
+          return {
+            data: null,
+            error: { message: "FORBIDDEN: Prerequisite quest not completed." },
+          };
+        }
       }
 
       const existingProg = db
@@ -1105,6 +1224,7 @@ function executeLocalRpc(
             "SELECT COALESCE(SUM(xp_delta), 0) as total FROM student_xp_ledger WHERE student_id = ?"
           )
           .get(studentId) as { total: number };
+        db.exec("COMMIT;");
         return {
           data: {
             completed: true,
@@ -1123,33 +1243,33 @@ function executeLocalRpc(
          ON CONFLICT(student_id, quest_id) DO UPDATE SET status = 'completed', xp_earned = excluded.xp_earned, completed_at = excluded.completed_at, updated_at = excluded.updated_at`
       ).run(randomUUID(), studentId, questId, quest.xp_reward, now, now, now);
 
-      const rewardRes = executeLocalRpc("grant_verified_gamification_reward", {
-        p_student_id: studentId,
-        p_source_type: "quest",
-        p_source_id: questId,
-        p_idempotency_key: `quest:${questId}`,
-        p_xp_override: quest.xp_reward,
-        p_reason: `Completed quest: ${quest.title}`,
-        p_direct_badge_id: quest.badge_id ?? null,
+      const rewardData = grantRewardInTx({
+        studentId,
+        sourceType: "quest",
+        sourceId: questId,
+        idempotencyKey: `quest:${questId}`,
+        xpOverride: quest.xp_reward,
+        reason: `Completed quest: ${quest.title}`,
+        directBadgeId: quest.badge_id ?? null,
       });
 
-      const rewardData = rewardRes.data as {
-        xpAwarded?: number;
-        totalXp?: number;
-        awardedBadgeIds?: string[];
-      } | null;
-
+      db.exec("COMMIT;");
       return {
         data: {
           completed: true,
           alreadyCompleted: false,
-          xpAwarded: rewardData?.xpAwarded ?? 0,
-          totalXp: rewardData?.totalXp ?? 0,
-          awardedBadgeIds: rewardData?.awardedBadgeIds ?? [],
+          xpAwarded: rewardData.xpAwarded,
+          totalXp: rewardData.totalXp,
+          awardedBadgeIds: rewardData.awardedBadgeIds,
         },
         error: null,
       };
     } catch (err) {
+      try {
+        db.exec("ROLLBACK;");
+      } catch {
+        // Already rolled back
+      }
       return {
         data: null,
         error: {
@@ -1171,11 +1291,20 @@ export function createSqliteCompatClient() {
       if (!payload) {
         return { data: { user: null }, error: null };
       }
+      const db = getSqliteDb();
+      const profile = db
+        .prepare("SELECT id, email, is_active FROM profiles WHERE id = ? LIMIT 1")
+        .get(payload.userId) as
+        | { id: string; email: string; is_active: number }
+        | undefined;
+      if (!profile || !profile.is_active) {
+        return { data: { user: null }, error: null };
+      }
       return {
         data: {
           user: {
-            id: payload.userId,
-            email: payload.email,
+            id: profile.id,
+            email: profile.email,
           },
         },
         error: null,
@@ -1225,6 +1354,7 @@ export function createSqliteCompatClient() {
       store?.set(LOCAL_SESSION_COOKIE, token, {
         httpOnly: true,
         sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
         path: "/",
         maxAge: 60 * 60 * 24 * 7,
       });
@@ -1274,6 +1404,7 @@ export function createSqliteCompatClient() {
       store?.set(LOCAL_SESSION_COOKIE, token, {
         httpOnly: true,
         sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
         path: "/",
         maxAge: 60 * 60 * 24 * 7,
       });
@@ -1350,16 +1481,20 @@ export function createSqliteCompatClient() {
 
   const storage = {
     from(bucket: string) {
+      if (!/^[a-zA-Z0-9_-]+$/.test(bucket)) {
+        throw new Error(`Invalid storage bucket name: ${bucket}`);
+      }
+      const baseDir = path.resolve(process.cwd(), "public", "uploads", bucket);
       return {
         async upload(storagePath: string, data: ArrayBuffer | Uint8Array) {
           const safePath = storagePath.replace(/^\/+/, "");
-          const dest = path.resolve(
-            process.cwd(),
-            "public",
-            "uploads",
-            bucket,
-            safePath
-          );
+          const dest = path.resolve(baseDir, safePath);
+          if (dest !== baseDir && !dest.startsWith(baseDir + path.sep)) {
+            return {
+              data: null,
+              error: { message: "Invalid storage path." },
+            };
+          }
           fs.mkdirSync(path.dirname(dest), { recursive: true });
           const buf =
             data instanceof Uint8Array ? data : new Uint8Array(data);

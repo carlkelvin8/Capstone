@@ -2,7 +2,7 @@ import { CalendarDays } from "lucide-react";
 import Link from "next/link";
 import { requireRole } from "@/modules/authentication/auth";
 import { AttendanceRegister } from "@/modules/attendance/components/AttendanceRegister";
-import { getSchoolDate } from "@/modules/attendance/schemas";
+import { attendanceDateSchema, getSchoolDate } from "@/modules/attendance/schemas";
 import { getTeacherAttendance } from "@/modules/attendance/service";
 import { ClassroomSubNav } from "@/modules/classroom-management/components/ClassroomSubNav";
 import { CLASSROOM_ROUTES } from "@/modules/classroom-management/routes";
@@ -18,7 +18,8 @@ export default async function TeacherClassAttendanceRoute({ params, searchParams
   const session = await requireRole(["teacher", "admin"]);
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const today = getSchoolDate();
-  const date = query.date || today;
+  const parsedDate = attendanceDateSchema.safeParse(query.date);
+  const date = parsedDate.success ? parsedDate.data : today;
   const attendance = await getTeacherAttendance(session.userId, session.profile.role, id, date);
 
   return (

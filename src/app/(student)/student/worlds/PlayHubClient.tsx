@@ -40,6 +40,8 @@ interface PlayHubClientProps {
   worldsContent: ReactNode;
 }
 
+const PLAY_MODES: readonly PlayMode[] = ["open-world", "sky-run", "worlds"];
+
 export function PlayHubClient({
   character,
   initialMode = "open-world",
@@ -48,18 +50,35 @@ export function PlayHubClient({
   const [mode, setMode] = useState<PlayMode>(initialMode);
   const [selectedRealm, setSelectedRealm] = useState<SkyRunRealmOption>(REALMS[0]!);
 
+  function handleTabKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const idx = PLAY_MODES.indexOf(mode);
+    const nextIdx =
+      e.key === "ArrowRight"
+        ? (idx + 1) % PLAY_MODES.length
+        : (idx - 1 + PLAY_MODES.length) % PLAY_MODES.length;
+    const nextMode = PLAY_MODES[nextIdx]!;
+    setMode(nextMode);
+    document.getElementById(`play-tab-${nextMode}`)?.focus();
+  }
+
   return (
     <div className="space-y-4">
       {/* Unified Mode Switcher: Open World | Sky Run | Learning Worlds */}
       <div
         role="tablist"
         aria-label="Play game modes"
+        onKeyDown={handleTabKeyDown}
         className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-700/80 bg-slate-900/90 p-2 shadow-lg"
       >
         <button
+          id="play-tab-open-world"
           type="button"
           role="tab"
           aria-selected={mode === "open-world"}
+          aria-controls="play-panel-open-world"
+          tabIndex={mode === "open-world" ? 0 : -1}
           onClick={() => setMode("open-world")}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all sm:text-sm ${
             mode === "open-world"
@@ -72,9 +91,12 @@ export function PlayHubClient({
         </button>
 
         <button
+          id="play-tab-sky-run"
           type="button"
           role="tab"
           aria-selected={mode === "sky-run"}
+          aria-controls="play-panel-sky-run"
+          tabIndex={mode === "sky-run" ? 0 : -1}
           onClick={() => setMode("sky-run")}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all sm:text-sm ${
             mode === "sky-run"
@@ -87,9 +109,12 @@ export function PlayHubClient({
         </button>
 
         <button
+          id="play-tab-worlds"
           type="button"
           role="tab"
           aria-selected={mode === "worlds"}
+          aria-controls="play-panel-worlds"
+          tabIndex={mode === "worlds" ? 0 : -1}
           onClick={() => setMode("worlds")}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all sm:text-sm ${
             mode === "worlds"
@@ -103,11 +128,22 @@ export function PlayHubClient({
       </div>
 
       {mode === "open-world" ? (
-        <OpenWorldArena character={character} />
+        <div
+          id="play-panel-open-world"
+          role="tabpanel"
+          aria-labelledby="play-tab-open-world"
+        >
+          <OpenWorldArena character={character} />
+        </div>
       ) : null}
 
       {mode === "sky-run" ? (
-        <div className="space-y-3">
+        <div
+          id="play-panel-sky-run"
+          role="tabpanel"
+          aria-labelledby="play-tab-sky-run"
+          className="space-y-3"
+        >
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-medium text-muted-foreground">
               Subject Realm:
@@ -140,7 +176,15 @@ export function PlayHubClient({
         </div>
       ) : null}
 
-      {mode === "worlds" ? <div>{worldsContent}</div> : null}
+      {mode === "worlds" ? (
+        <div
+          id="play-panel-worlds"
+          role="tabpanel"
+          aria-labelledby="play-tab-worlds"
+        >
+          {worldsContent}
+        </div>
+      ) : null}
     </div>
   );
 }

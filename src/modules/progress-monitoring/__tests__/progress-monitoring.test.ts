@@ -22,6 +22,7 @@ import {
 
 vi.mock("@/shared/config/env", () => ({
   isSupabaseConfigured: () => true,
+  isSqliteMode: () => true,
 }));
 
 vi.mock("@/modules/gamification/service", async () => {

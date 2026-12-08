@@ -50,6 +50,9 @@ async function verifyStudentWorldAccessIfApplicable(
 
 export async function GET(request: NextRequest) {
   if (!isSupabaseConfigured()) {
+    if (process.env.NODE_ENV === "production") {
+      return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
+    }
     return NextResponse.json({ state: null });
   }
 
@@ -93,6 +96,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   if (!isSupabaseConfigured()) {
+    if (process.env.NODE_ENV === "production") {
+      return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
+    }
     return NextResponse.json({ ok: true, persisted: false });
   }
 

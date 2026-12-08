@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useId, type CSSProperties } from "react";
 
 /** Accessible, dependency-free SVG charts that render on the server. */
 
@@ -67,6 +67,7 @@ export function BarChart({
   emptyMessage = "No data to chart yet.",
   height = 240,
 }: BarChartProps) {
+  const uid = useId().replace(/:/g, "");
   if (data.length === 0 || data.every((d) => d.value === 0)) {
     return <ChartEmpty message={emptyMessage} height={height} />;
   }
@@ -79,7 +80,7 @@ export function BarChart({
   const ticks = [0, 0.25, 0.5, 0.75, 1];
   const slot = innerW / data.length;
   const barW = Math.min(54, slot * 0.58);
-  const gradPrefix = `bar-${slug(title)}`;
+  const gradPrefix = `bar-${slug(title)}-${uid}`;
 
   return (
     <svg
@@ -192,6 +193,7 @@ export function LineChart({
   emptyMessage = "No activity recorded yet.",
   height = 240,
 }: LineChartProps) {
+  const uid = useId().replace(/:/g, "");
   if (data.length < 2 || data.every((d) => d.value === 0)) {
     return <ChartEmpty message={emptyMessage} height={height} />;
   }
@@ -209,7 +211,7 @@ export function LineChart({
   }));
   const line = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
   const area = `${pad.left},${pad.top + innerH} ${line} ${pad.left + innerW},${pad.top + innerH}`;
-  const gradId = `line-${slug(title)}`;
+  const gradId = `line-${slug(title)}-${uid}`;
   const labelEvery = Math.ceil(data.length / 7);
 
   return (

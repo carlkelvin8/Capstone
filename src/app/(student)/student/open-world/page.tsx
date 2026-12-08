@@ -1,15 +1,5 @@
-import { requireRole } from "@/modules/authentication/auth";
-import { getCharacterDefinition } from "@/modules/characters/registry";
-import { getAuthorizedStudentSelectedCharacter } from "@/modules/characters/service";
-import { OpenWorldClient } from "./OpenWorldClient";
+import { redirect } from "next/navigation";
 
-export default async function StudentOpenWorldRoute() {
-  const session = await requireRole(["student"]);
-  const stored = await getAuthorizedStudentSelectedCharacter(
-    session.userId,
-    session.profile.role
-  );
-  const character = getCharacterDefinition(stored?.slug ?? "swordsman");
-
-  return <OpenWorldClient character={character} />;
+export default function StudentOpenWorldRoute() {
+  redirect("/student/worlds?mode=open-world");
 }

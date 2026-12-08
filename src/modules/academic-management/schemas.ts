@@ -2,11 +2,10 @@ import { z } from "zod";
 
 export const academicStatusFilterSchema = z
   .enum(["all", "active", "inactive"])
-  .optional()
-  .default("all");
+  .catch("all");
 
 export const gradeLevelFilterSchema = z.object({
-  q: z.string().trim().max(100).optional().default(""),
+  q: z.string().trim().max(100).catch(""),
   status: academicStatusFilterSchema,
 });
 
@@ -28,9 +27,9 @@ export const updateGradeLevelSchema = createGradeLevelSchema.extend({
 });
 
 export const subjectFilterSchema = z.object({
-  q: z.string().trim().max(100).optional().default(""),
+  q: z.string().trim().max(100).catch(""),
   status: academicStatusFilterSchema,
-  gradeLevelId: z.string().optional().default("all"),
+  gradeLevelId: z.string().catch("all"),
 });
 
 export const createSubjectSchema = z.object({
@@ -51,10 +50,10 @@ export const updateSubjectSchema = createSubjectSchema.extend({
 });
 
 export const classroomFilterSchema = z.object({
-  q: z.string().trim().max(100).optional().default(""),
-  status: z.enum(["all", "active", "archived"]).optional().default("all"),
-  gradeLevelId: z.string().optional().default("all"),
-  subjectId: z.string().optional().default("all"),
+  q: z.string().trim().max(100).catch(""),
+  status: z.enum(["all", "active", "archived"]).catch("all"),
+  gradeLevelId: z.string().catch("all"),
+  subjectId: z.string().catch("all"),
 });
 
 export const createAdminClassroomSchema = z.object({

@@ -12,24 +12,29 @@ import {
   TableHeader,
   TableRow,
 } from "@/shared/ui/table";
-import { ASSESSMENTS_ROUTES } from "@/modules/assessments/routes";
 import { requireRole } from "@/modules/authentication/auth";
+import { ProgressPagination } from "@/modules/progress-monitoring/components/ProgressPagination";
+import { teacherSubmissionHref } from "@/modules/progress-monitoring/navigation";
 import { PROGRESS_MONITORING_ROUTES } from "@/modules/progress-monitoring/routes";
 import { getTeacherStudentAnalyticsDetail } from "@/modules/progress-monitoring/service";
 
 interface Props {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ questPage?: string; attemptPage?: string }>;
 }
 
-export default async function TeacherStudentDetailRoute({ params }: Props) {
+export default async function TeacherStudentDetailRoute({ params, searchParams }: Props) {
   const session = await requireRole(["teacher", "admin"]);
-  const { id } = await params;
+  const [{ id }, pages] = await Promise.all([params, searchParams]);
 
   const detail = await getTeacherStudentAnalyticsDetail(
     session.userId,
     session.profile.role,
-    id
+    id,
+    pages,
   );
+  const path = PROGRESS_MONITORING_ROUTES.teacherStudent(id);
+  const query = { questPage: String(detail.questPage), attemptPage: String(detail.attemptPage) };
 
   return (
     <div className="space-y-6">
@@ -121,9 +126,9 @@ export default async function TeacherStudentDetailRoute({ params }: Props) {
         )}
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-base font-semibold">
-          Learning Activities ({detail.questActivities.length})
+      <section id="learning-activities" className="scroll-mt-24 space-y-3" aria-labelledby="learning-activities-title">
+        <h2 id="learning-activities-title" className="text-base font-semibold">
+          Learning Activities ({detail.totalAssignedQuestsCount})
         </h2>
         {detail.questActivities.length === 0 ? (
           <EmptyState
@@ -174,11 +179,14 @@ export default async function TeacherStudentDetailRoute({ params }: Props) {
             </TableBody>
           </Table>
         )}
+        <ProgressPagination path={path} query={query} section="learning-activities" label="learning activities"
+          pageParam="questPage" page={detail.questPage} pageSize={detail.detailPageSize}
+          total={detail.totalAssignedQuestsCount} />
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-base font-semibold">
-          Verified Assessment Attempts ({detail.assessmentAttempts.length})
+      <section id="assessment-attempts" className="scroll-mt-24 space-y-3" aria-labelledby="assessment-attempts-title">
+        <h2 id="assessment-attempts-title" className="text-base font-semibold">
+          Verified Assessment Attempts ({detail.assessmentStats.attemptsCount})
         </h2>
         {detail.assessmentAttempts.length === 0 ? (
           <EmptyState
@@ -218,7 +226,7 @@ export default async function TeacherStudentDetailRoute({ params }: Props) {
                   <TableCell className="text-right">
                     <Button asChild size="sm" variant="outline">
                       <Link
-                        href={ASSESSMENTS_ROUTES.studentResult(sub.submissionId)}
+                        href={teacherSubmissionHref(sub.submissionId, { ...query, studentId: id })}
                       >
                         Inspect
                       </Link>
@@ -229,6 +237,9 @@ export default async function TeacherStudentDetailRoute({ params }: Props) {
             </TableBody>
           </Table>
         )}
+        <ProgressPagination path={path} query={query} section="assessment-attempts" label="assessment attempts"
+          pageParam="attemptPage" page={detail.attemptPage} pageSize={detail.detailPageSize}
+          total={detail.assessmentStats.attemptsCount} />
       </section>
     </div>
   );

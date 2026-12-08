@@ -4,11 +4,10 @@ import { isLessonResourceUrl } from "./media-validation";
 export const contentStatusSchema = z.enum(["draft", "published", "archived"]);
 
 export const cmsFilterSchema = z.object({
-  q: z.string().trim().max(100).optional().default(""),
+  q: z.string().trim().max(100).catch(""),
   status: z
     .enum(["all", "draft", "published", "archived"])
-    .optional()
-    .default("all"),
+    .catch("all"),
 });
 
 export const learningUnitSchema = z.object({

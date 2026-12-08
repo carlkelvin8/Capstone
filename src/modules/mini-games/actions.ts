@@ -79,6 +79,19 @@ export async function submitMiniGameAttemptAction(params: {
   }
 }
 
-export async function refreshPracticeAction(id:string){
- try{const session=await getCurrentSession();if(!session)throw new Error("Sign in first.");const result=await getAuthorizedMiniGameSession(session.userId,session.profile.role,id);return okResult(result.payload);}catch(error){return errResult(error);}
+export async function refreshPracticeAction(id: string) {
+  try {
+    const session = await getCurrentSession();
+    if (!session) {
+      throw new AppError("UNAUTHORIZED", "Sign in first.");
+    }
+    const result = await getAuthorizedMiniGameSession(
+      session.userId,
+      session.profile.role,
+      id
+    );
+    return okResult(result.payload);
+  } catch (error) {
+    return errResult(error);
+  }
 }

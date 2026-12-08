@@ -1,11 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Compass } from "lucide-react";
 import "./rpg-splash-intro.css";
 
 export function RpgSplashIntro() {
   const [phase, setPhase] = useState<"forging" | "opening" | "done">("forging");
+  const skipTimerRef = useRef<number | null>(null);
+
+  const triggerSkip = () => {
+    setPhase("opening");
+    if (skipTimerRef.current !== null) {
+      window.clearTimeout(skipTimerRef.current);
+    }
+    skipTimerRef.current = window.setTimeout(() => {
+      skipTimerRef.current = null;
+      setPhase("done");
+    }, 450);
+  };
 
   useEffect(() => {
     if (
@@ -27,22 +39,21 @@ export function RpgSplashIntro() {
       setPhase("done");
     }, 1780);
 
-    const skipNow = () => {
-      setPhase("opening");
-      window.setTimeout(() => setPhase("done"), 450);
-    };
-
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" || e.key === "Enter" || e.key === " ") {
-        skipNow();
+        window.removeEventListener("keydown", onKeyDown);
+        triggerSkip();
       }
     };
 
-    window.addEventListener("keydown", onKeyDown, { once: true });
+    window.addEventListener("keydown", onKeyDown);
 
     return () => {
       window.clearTimeout(openTimer);
       window.clearTimeout(doneTimer);
+      if (skipTimerRef.current !== null) {
+        window.clearTimeout(skipTimerRef.current);
+      }
       window.removeEventListener("keydown", onKeyDown);
     };
   }, []);
@@ -56,8 +67,7 @@ export function RpgSplashIntro() {
       aria-hidden="true"
       onClick={() => {
         if (phase === "forging") {
-          setPhase("opening");
-          window.setTimeout(() => setPhase("done"), 450);
+          triggerSkip();
         }
       }}
     >

@@ -1,4 +1,5 @@
 import { getCurrentSession } from "@/modules/authentication/auth";
+import { isSqliteMode } from "@/shared/config/env";
 import { createSupabaseServerClient } from "@/shared/supabase/server";
 
 interface RouteProps {
@@ -14,10 +15,15 @@ export async function GET(_request: Request, { params }: RouteProps): Promise<Re
     return Response.json({ error: "Export not found." }, { status: 404 });
   }
 
+  if (isSqliteMode()) {
+    return Response.json({ error: "Export not found." }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
+  }
+
   const db = await createSupabaseServerClient();
   const { data, error } = await db.from("attendance_export_jobs")
     .select("status, row_count, error_message, expires_at")
     .eq("id", jobId)
+    .eq("teacher_id", session.userId)
     .maybeSingle();
   const headers = { "Cache-Control": "private, no-store" };
   if (error) return Response.json({ error: "Could not check export status." }, { status: 500, headers });
