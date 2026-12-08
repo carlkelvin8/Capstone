@@ -9,10 +9,21 @@ export interface LocalSessionPayload {
 }
 
 function getSecret(): string {
-  return (
-    process.env.LOCAL_AUTH_SECRET ||
-    "questlearn-local-sqlite-session-secret-change-in-production"
-  );
+  const configured = process.env.LOCAL_AUTH_SECRET?.trim();
+  if (configured) {
+    if (process.env.NODE_ENV === "production" && configured.length < 32) {
+      throw new Error(
+        "LOCAL_AUTH_SECRET must be at least 32 characters in production."
+      );
+    }
+    return configured;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "LOCAL_AUTH_SECRET is required when running in SQLite mode in production."
+    );
+  }
+  return "questlearn-local-sqlite-session-secret-dev-only";
 }
 
 function toBase64Url(bytes: Uint8Array): string {
