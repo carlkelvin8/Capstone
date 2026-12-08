@@ -31,9 +31,14 @@ export const updateSchema = z.object({ classroomId: z.string().uuid().nullable()
     if (["quest", "assessment"].includes(v.kind) && !v.targetId)
         c.addIssue({ code: "custom", message: "Select published content." });
 });
-export function schoolDate(value: string) { if (!value)
-    return null; const date = new Date(value + "+08:00"); if (!Number.isFinite(date.getTime()))
-    throw new Error("Invalid Manila date/time."); return date.toISOString(); }
+export function schoolDate(value: string) {
+    if (!value) return null;
+    const hasOffset = /[zZ]|[+-]\d{2}:\d{2}$/.test(value);
+    const date = new Date(hasOffset ? value : value + "+08:00");
+    if (!Number.isFinite(date.getTime()))
+        throw new Error("Invalid Manila date/time.");
+    return date.toISOString();
+}
 export async function requireClassOwner(actorId: string, role: UserRole, classroomId: string) {
     if (!["teacher", "admin"].includes(role))
         throw new AppError("FORBIDDEN", "Teacher access required.");
@@ -86,12 +91,12 @@ export async function getSchoolFeed(actorId: string, role: UserRole) {
             throw new Error("Unable to load teacher classes.");
         classIds = (classes.data ?? []).map(c => c.id);
     }
-    const school = await db.from("class_updates").select("*").is("classroom_id", null).order("created_at", { ascending: false });
+    const school = await db.from("class_updates").select("*").is("classroom_id", null).order("created_at", { ascending: false }).limit(200);
     if (school.error)
         throw new Error("Unable to load announcements. Apply school-tools migrations.");
     let entries = (school.data ?? []) as ClassUpdate[];
     if (classIds.length) {
-        const classes = await db.from("class_updates").select("*").in("classroom_id", classIds);
+        const classes = await db.from("class_updates").select("*").in("classroom_id", classIds).order("created_at", { ascending: false }).limit(200);
         if (classes.error)
             throw new Error("Unable to load class missions.");
         entries = entries.concat((classes.data ?? []) as ClassUpdate[]);

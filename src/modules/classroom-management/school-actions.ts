@@ -33,6 +33,8 @@ export async function saveClassUpdate(form: FormData) {
     revalidatePath("/admin/system/announcements");
 }
 export async function removeClassUpdate(id: string) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))
+        throw new Error("Invalid update ID.");
     const session = await getCurrentSession();
     if (!session)
         throw new Error("Sign in first.");

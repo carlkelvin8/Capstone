@@ -102,6 +102,10 @@ export async function teacherRemoveStudentAction(
 ): Promise<ActionResult<{ classroomId: string }>> {
   try {
     ensureReady();
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuidRe.test(classroomId) || !uuidRe.test(studentId)) {
+      throw new AppError("VALIDATION_ERROR", "Invalid classroom or student ID.");
+    }
     const session = await getCurrentSession();
     if (!session) {
       throw new AppError("UNAUTHORIZED", "Authentication is required.");
@@ -208,6 +212,18 @@ export async function assignContentToClassroomAction(
           "Only published quests can be assigned."
         );
       }
+    } else if (parsed.data.targetType === "assessment") {
+      const { data: assessment } = await supabase
+        .from("assessments")
+        .select("id, status")
+        .eq("id", parsed.data.targetId)
+        .maybeSingle();
+      if (!assessment || assessment.status !== "published") {
+        throw new AppError(
+          "VALIDATION_ERROR",
+          "Only published assessments can be assigned."
+        );
+      }
     }
 
     const { error } = await supabase.from("classroom_assignments").insert({
@@ -252,6 +268,10 @@ export async function removeClassroomAssignmentAction(
 ): Promise<ActionResult<{ classroomId: string }>> {
   try {
     ensureReady();
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuidRe.test(classroomId) || !uuidRe.test(assignmentId)) {
+      throw new AppError("VALIDATION_ERROR", "Invalid classroom or assignment ID.");
+    }
     const session = await getCurrentSession();
     if (!session) {
       throw new AppError("UNAUTHORIZED", "Authentication is required.");

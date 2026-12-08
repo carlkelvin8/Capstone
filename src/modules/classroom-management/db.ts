@@ -222,6 +222,7 @@ export async function fetchAssignableContentOptions() {
     supabase
       .from("assessments")
       .select("id, title")
+      .eq("status", "published")
       .order("title", { ascending: true }),
   ]);
 
@@ -267,15 +268,61 @@ export async function fetchClassroomProgressSummary(
   if (students.length === 0) return [];
 
   const studentIds = students.map((s) => s.id);
+  const [classroomRes, assignmentsRes] = await Promise.all([
+    supabase
+      .from("classrooms")
+      .select("subject_id")
+      .eq("id", classroomId)
+      .maybeSingle(),
+    supabase
+      .from("classroom_assignments")
+      .select("quest_id, assessment_id")
+      .eq("classroom_id", classroomId),
+  ]);
+
+  const subjectId = (classroomRes.data as { subject_id?: string | null } | null)?.subject_id ?? null;
+  const assignedQuestIds = new Set(
+    ((assignmentsRes.data ?? []) as Array<{ quest_id: string | null }>)
+      .map((a) => a.quest_id)
+      .filter((id): id is string => Boolean(id))
+  );
+  const assignedAssessmentIds = new Set(
+    ((assignmentsRes.data ?? []) as Array<{ assessment_id: string | null }>)
+      .map((a) => a.assessment_id)
+      .filter((id): id is string => Boolean(id))
+  );
+
+  if (subjectId) {
+    const [subjQuestsRes, subjAssessRes] = await Promise.all([
+      supabase.from("quests").select("id").eq("subject_id", subjectId),
+      supabase.from("assessments").select("id").eq("subject_id", subjectId),
+    ]);
+    for (const q of (subjQuestsRes.data ?? []) as Array<{ id: string }>) {
+      assignedQuestIds.add(q.id);
+    }
+    for (const a of (subjAssessRes.data ?? []) as Array<{ id: string }>) {
+      assignedAssessmentIds.add(a.id);
+    }
+  }
+
+  const scopedQuestIds = [...assignedQuestIds];
+  const scopedAssessmentIds = [...assignedAssessmentIds];
+
   const [questRes, subRes] = await Promise.all([
-    supabase
-      .from("student_quest_progress")
-      .select("student_id, status, xp_earned")
-      .in("student_id", studentIds),
-    supabase
-      .from("assessment_submissions")
-      .select("student_id, score_percent")
-      .in("student_id", studentIds),
+    scopedQuestIds.length > 0
+      ? supabase
+          .from("student_quest_progress")
+          .select("student_id, status, xp_earned")
+          .in("student_id", studentIds)
+          .in("quest_id", scopedQuestIds)
+      : Promise.resolve({ data: [], error: null }),
+    scopedAssessmentIds.length > 0
+      ? supabase
+          .from("assessment_submissions")
+          .select("student_id, score_percent")
+          .in("student_id", studentIds)
+          .in("assessment_id", scopedAssessmentIds)
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
   if (questRes.error || subRes.error) {
