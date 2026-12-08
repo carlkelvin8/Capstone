@@ -164,16 +164,16 @@ export class BossAnimationController {
       case "idle": {
         this.sprite.setVisible(true);
         this.sprite.setAlpha(1);
-        this.sprite.setAngle(-2 * dir);
+        this.sprite.setAngle(-3.2 * dir);
         this.sprite.setPosition(this.baseX, this.baseY);
-        this.sprite.setScale(this.baseScale * 1.03, this.baseScale * 0.97);
+        this.sprite.setScale(this.baseScale * 1.04, this.baseScale * 0.96);
         this.activeTween = this.scene.tweens.add({
           targets: this.sprite,
-          y: this.baseY - 10,
-          angle: 2.2 * dir,
-          scaleX: this.baseScale * 0.97,
-          scaleY: this.baseScale * 1.05,
-          duration: 860,
+          y: this.baseY - 14,
+          angle: 3.5 * dir,
+          scaleX: this.baseScale * 0.96,
+          scaleY: this.baseScale * 1.07,
+          duration: 720,
           yoyo: true,
           repeat: -1,
           ease: "Sine.InOut",

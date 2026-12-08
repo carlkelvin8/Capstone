@@ -177,6 +177,24 @@ export class QuestRunScene extends Phaser.Scene {
       this.bossCtl?.playReaction("taunt");
     });
 
+    // Menacing pulsing villain aura on the boss dais
+    if (!this.cfg.reducedMotion) {
+      const bossColor = hexToInt(this.cfg.boss.effectColorHex);
+      const bossAura = this.add
+        .circle(this.boss.x, this.boss.y - 54, 48, bossColor, 0.14)
+        .setStrokeStyle(2.5, bossColor, 0.55)
+        .setDepth(4.2);
+      this.tweens.add({
+        targets: bossAura,
+        scale: 1.24,
+        alpha: 0.28,
+        duration: 950,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.InOut",
+      });
+    }
+
     // In-canvas floating Kalaban XP/HP bar directly above the Boss
     const barY = 38;
     const barX = RUN_WIDTH - 104;
@@ -258,6 +276,23 @@ export class QuestRunScene extends Phaser.Scene {
 
     const body = this.hero.body as Phaser.Physics.Arcade.Body;
     this.hero.setAngle(Phaser.Math.Clamp(body.velocity.y * 0.065, -22, 30));
+
+    // Continuous motion trail behind hero while running/flying
+    if (!this.cfg.reducedMotion && Math.floor(time / 110) !== Math.floor((time - delta) / 110)) {
+      const color = hexToInt(this.cfg.character.attackStyle.effectColorHex);
+      const trail = this.add
+        .circle(this.hero.x - 16, this.hero.y + 4, 4.5, color, 0.55)
+        .setDepth(5.5);
+      this.tweens.add({
+        targets: trail,
+        x: trail.x - 28,
+        scale: 0.15,
+        alpha: 0,
+        duration: 260,
+        ease: "Quad.Out",
+        onComplete: () => trail.destroy(),
+      });
+    }
 
     if (this.hero.y > GROUND_Y - 28) {
       this.hero.y = GROUND_Y - 28;
@@ -855,18 +890,115 @@ export class QuestRunScene extends Phaser.Scene {
       return;
     }
 
-    const castRing = this.add
-      .circle(fxX, fxY, big ? 26 : 18, color, 0.16)
-      .setStrokeStyle(3, color, 0.95)
-      .setDepth(8.8);
-    this.tweens.add({
-      targets: castRing,
-      scale: big ? 2.8 : 2.1,
-      alpha: 0,
-      duration: 300,
-      ease: "Cubic.Out",
-      onComplete: () => castRing.destroy(),
-    });
+    // Class-specific lively motion & skill effects for EVERY character
+    if (slug === "archer") {
+      // Rapid triple-arrow fan volley + wind spiral
+      for (let i = -1; i <= 1; i += 1) {
+        const arrow = this.add.graphics().setPosition(fxX, fxY + i * 10).setDepth(8.9);
+        arrow.lineStyle(3.5, 0x4ade80, 1);
+        arrow.lineBetween(-14, 0, 18, 0);
+        arrow.fillStyle(0xbbf7d0, 1);
+        arrow.fillTriangle(18, -5, 28, 0, 18, 5);
+        arrow.setAngle(i * 12);
+        this.tweens.add({
+          targets: arrow,
+          x: fxX + (big ? 150 : 110),
+          y: fxY + i * 26,
+          alpha: 0,
+          duration: 260,
+          ease: "Cubic.Out",
+          onComplete: () => arrow.destroy(),
+        });
+      }
+    } else if (slug === "mage") {
+      // Spinning arcane rune ring + rising starlight orbs
+      const rune = this.add
+        .circle(fxX, fxY, big ? 34 : 24, color, 0.18)
+        .setStrokeStyle(3, 0xe9d5ff, 0.95)
+        .setDepth(8.8);
+      this.tweens.add({
+        targets: rune,
+        scale: big ? 2.4 : 1.9,
+        angle: 180,
+        alpha: 0,
+        duration: 340,
+        ease: "Cubic.Out",
+        onComplete: () => rune.destroy(),
+      });
+      for (let i = 0; i < 6; i += 1) {
+        const orb = this.add
+          .circle(fxX, fxY, 4.5, i % 2 === 0 ? 0xfef08a : color, 0.95)
+          .setDepth(8.9);
+        const a = (Math.PI * 2 * i) / 6;
+        this.tweens.add({
+          targets: orb,
+          x: fxX + Math.cos(a) * 48,
+          y: fxY + Math.sin(a) * 48,
+          alpha: 0,
+          scale: 0.2,
+          duration: 300,
+          onComplete: () => orb.destroy(),
+        });
+      }
+    } else if (slug === "carl-manahan") {
+      // Twin AI Drones + cyan laser bolts
+      for (const dy of [-24, 20]) {
+        const drone = this.add
+          .circle(this.hero.x + 12, this.hero.y + dy, 7, 0x0f172a, 1)
+          .setStrokeStyle(2.5, 0x38bdf8, 1)
+          .setDepth(8.9);
+        const laser = this.add
+          .rectangle(this.hero.x + 22, this.hero.y + dy, 78, 4, 0x7dd3fc, 0.95)
+          .setOrigin(0, 0.5)
+          .setDepth(8.8);
+        this.tweens.add({
+          targets: drone,
+          y: drone.y - 10,
+          alpha: 0,
+          duration: 320,
+          onComplete: () => drone.destroy(),
+        });
+        this.tweens.add({
+          targets: laser,
+          x: laser.x + 110,
+          scaleX: 1.5,
+          alpha: 0,
+          duration: 240,
+          ease: "Cubic.Out",
+          onComplete: () => laser.destroy(),
+        });
+      }
+    } else if (slug === "healer") {
+      // Golden sanctuary light pillar + rising motes
+      const pillar = this.add
+        .rectangle(this.hero.x, this.hero.y - 12, big ? 48 : 34, 92, 0xfef08a, 0.35)
+        .setDepth(8.8);
+      this.tweens.add({
+        targets: pillar,
+        scaleX: 1.6,
+        scaleY: 1.25,
+        alpha: 0,
+        duration: 340,
+        onComplete: () => pillar.destroy(),
+      });
+    } else {
+      // Scholar & fallback: Concentric knowledge shockwave rings
+      for (let r = 0; r < 2; r += 1) {
+        const ring = this.add
+          .circle(fxX, fxY, 16, color, 0.14)
+          .setStrokeStyle(3, r === 0 ? color : 0xbae6fd, 0.95)
+          .setDepth(8.8);
+        this.tweens.add({
+          targets: ring,
+          scale: (big ? 2.8 : 2.1) + r * 0.5,
+          alpha: 0,
+          delay: r * 70,
+          duration: 300,
+          ease: "Cubic.Out",
+          onComplete: () => ring.destroy(),
+        });
+      }
+    }
   }
 
   private fireProjectile(evt: RunEvent, big: boolean): void {
