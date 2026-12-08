@@ -102,7 +102,7 @@ export async function queryGradeLevels(
     query = query.eq("is_active", filters.status === "active");
   }
 
-  const { data, error } = await query;
+  const { data, error } = await query.limit(100);
   if (error) {
     throw new AppError("DATABASE_ERROR", "Failed to load grade levels.");
   }
@@ -129,11 +129,30 @@ export async function querySubjects(
   filters: SubjectFilterInput
 ): Promise<SubjectRecord[]> {
   const supabase = await createSupabaseServerClient();
+
+  let filteredSubjectIds: string[] | null = null;
+  if (filters.gradeLevelId && filters.gradeLevelId !== "all") {
+    const { data: gradeLinks, error: gradeLinksErr } = await supabase
+      .from("subject_grade_levels")
+      .select("subject_id")
+      .eq("grade_level_id", filters.gradeLevelId);
+    if (gradeLinksErr) {
+      throw new AppError("DATABASE_ERROR", "Failed to load subjects.");
+    }
+    filteredSubjectIds = (gradeLinks ?? []).map((r) => r.subject_id);
+    if (filteredSubjectIds.length === 0) {
+      return [];
+    }
+  }
+
   let query = supabase
     .from("subjects")
     .select("id, code, name, description, is_active")
     .order("name", { ascending: true });
 
+  if (filteredSubjectIds) {
+    query = query.in("id", filteredSubjectIds);
+  }
   if (filters.q) {
     const escaped = filters.q.replace(/[%_]/g, "\\$&");
     query = query.or(`code.ilike.%${escaped}%,name.ilike.%${escaped}%`);
@@ -142,14 +161,22 @@ export async function querySubjects(
     query = query.eq("is_active", filters.status === "active");
   }
 
-  const [subjectsRes, linksRes] = await Promise.all([
-    query,
-    supabase
-      .from("subject_grade_levels")
-      .select("subject_id, grade_level_id"),
-  ]);
+  const subjectsRes = await query.limit(100);
+  if (subjectsRes.error) {
+    throw new AppError("DATABASE_ERROR", "Failed to load subjects.");
+  }
 
-  if (subjectsRes.error || linksRes.error) {
+  const subjectRows = (subjectsRes.data ?? []) as SubjectRecord[];
+  if (subjectRows.length === 0) {
+    return [];
+  }
+
+  const linksRes = await supabase
+    .from("subject_grade_levels")
+    .select("subject_id, grade_level_id")
+    .in("subject_id", subjectRows.map((s) => s.id));
+
+  if (linksRes.error) {
     throw new AppError("DATABASE_ERROR", "Failed to load subjects.");
   }
 
@@ -160,18 +187,10 @@ export async function querySubjects(
     mapBySubject.set(link.subject_id, arr);
   }
 
-  let subjects = ((subjectsRes.data ?? []) as SubjectRecord[]).map((s) => ({
+  return subjectRows.map((s) => ({
     ...s,
     grade_level_ids: mapBySubject.get(s.id) ?? [],
   }));
-
-  if (filters.gradeLevelId && filters.gradeLevelId !== "all") {
-    subjects = subjects.filter((s) =>
-      s.grade_level_ids?.includes(filters.gradeLevelId)
-    );
-  }
-
-  return subjects;
 }
 
 export async function fetchSubjectById(
@@ -226,7 +245,7 @@ export async function queryAdminClassrooms(
     query = query.eq("subject_id", filters.subjectId);
   }
 
-  const { data, error } = await query;
+  const { data, error } = await query.limit(100);
   if (error) {
     throw new AppError("DATABASE_ERROR", "Failed to load classrooms.");
   }
@@ -290,7 +309,7 @@ export async function queryGameWorlds(
     query = query.eq("subject_id", filters.subjectId);
   }
 
-  const { data, error } = await query;
+  const { data, error } = await query.limit(100);
   if (error) {
     throw new AppError("DATABASE_ERROR", "Failed to load game worlds.");
   }
@@ -324,7 +343,8 @@ export async function listProfilesByRole(role: UserRole): Promise<ProfileRow[]> 
     )
     .eq("role", role)
     .eq("is_active", true)
-    .order("full_name", { ascending: true });
+    .order("full_name", { ascending: true })
+    .limit(250);
 
   if (error) {
     throw new AppError("DATABASE_ERROR", `Failed to load ${role} profiles.`);
