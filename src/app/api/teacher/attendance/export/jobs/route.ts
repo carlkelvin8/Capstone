@@ -6,9 +6,80 @@ import { listTeacherAttendanceClassrooms, listAttendanceReportPage } from "@/mod
 import { createSupabaseServerClient } from "@/shared/supabase/server";
 import { isSqliteMode } from "@/shared/config/env";
 import { AppError } from "@/shared/errors/app-error";
+import { decodeKeysetCursor, encodeKeysetCursor } from "@/shared/utils/keyset-cursor";
+import type { AttendanceExportHistoryPage, AttendanceExportJob } from "@/modules/attendance/export-history";
+
+const HISTORY_PAGE_SIZE = 10;
+const HISTORY_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+interface ExportHistoryRow {
+  id: string;
+  classroom_name: string;
+  from_date: string;
+  to_date: string;
+  status: AttendanceExportJob["status"];
+  row_count: number;
+  created_at: string;
+  expires_at: string | null;
+  error_message: string | null;
+}
+
+function toExportJob(row: ExportHistoryRow): AttendanceExportJob {
+  return {
+    id: row.id,
+    classroomName: row.classroom_name,
+    fromDate: row.from_date,
+    toDate: row.to_date,
+    status: row.status,
+    rowCount: Number(row.row_count),
+    createdAt: row.created_at,
+    expiresAt: row.expires_at,
+    errorMessage: row.error_message,
+  };
+}
 
 function jsonError(error: string, status: number, headers: HeadersInit = {}): Response {
   return Response.json({ error }, { status, headers: { "Cache-Control": "private, no-store", ...headers } });
+}
+
+export async function GET(request: Request): Promise<Response> {
+  const session = await getCurrentSession();
+  if (!session) return jsonError("Sign in to view your exports.", 401);
+  if (session.profile.role !== "teacher") return jsonError("Only teachers can view attendance exports.", 403);
+
+  const cursors = new URL(request.url).searchParams.getAll("cursor");
+  if (cursors.length > 1 || cursors[0] === "") return jsonError("Invalid export history page.", 400);
+
+  let cursor: ReturnType<typeof decodeKeysetCursor>;
+  try {
+    cursor = decodeKeysetCursor(cursors[0]);
+  } catch {
+    return jsonError("Invalid export history page.", 400);
+  }
+  if (cursor && (!HISTORY_TIMESTAMP.test(cursor.sortValue) || !Number.isFinite(Date.parse(cursor.sortValue)))) {
+    return jsonError("Invalid export history page.", 400);
+  }
+
+  const history: AttendanceExportHistoryPage = { active: [], recent: [], nextCursor: null };
+  if (!isSqliteMode()) {
+    const db = await createSupabaseServerClient();
+    const { data, error } = await db.rpc("list_attendance_export_jobs", {
+      p_before_at: cursor?.sortValue ?? null,
+      p_before_id: cursor?.id ?? null,
+    });
+    if (error) return jsonError("Could not load export history. Try again.", 500);
+    const recent: ExportHistoryRow[] = [];
+    for (const row of (data ?? []) as ExportHistoryRow[]) {
+      if (row.status === "queued" || row.status === "processing") history.active.push(toExportJob(row));
+      else recent.push(row);
+    }
+    history.recent = recent.slice(0, HISTORY_PAGE_SIZE).map(toExportJob);
+    const last = history.recent.at(-1);
+    if (last && recent.length > HISTORY_PAGE_SIZE) {
+      history.nextCursor = encodeKeysetCursor({ id: last.id, sortValue: last.createdAt });
+    }
+  }
+  return Response.json(history, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 function csvResponse(csv: string, fromDate: string, toDate: string): Response {
