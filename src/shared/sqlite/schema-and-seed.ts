@@ -1,4 +1,4 @@
-import { randomBytes, scryptSync } from "node:crypto";
+import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -17,8 +17,10 @@ export function hashLocalPassword(password: string): string {
 export function verifyLocalPassword(password: string, stored: string): boolean {
   const [salt, expected] = stored.split(":");
   if (!salt || !expected) return false;
-  const actual = scryptSync(password, salt, 64).toString("hex");
-  return actual === expected;
+  const actualBuf = scryptSync(password, salt, 64);
+  const expectedBuf = Buffer.from(expected, "hex");
+  if (actualBuf.length !== expectedBuf.length) return false;
+  return timingSafeEqual(actualBuf, expectedBuf);
 }
 
 export function resolveSqliteDbPath(): string {
@@ -539,6 +541,10 @@ function initializeSqliteSchema(db: DatabaseSync): void {
       granted_by TEXT,
       created_at TEXT NOT NULL
     );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_student_xp_ledger_idempotency
+      ON student_xp_ledger (student_id, idempotency_key)
+      WHERE idempotency_key IS NOT NULL;
 
     CREATE TABLE IF NOT EXISTS badges (
       id TEXT PRIMARY KEY,
