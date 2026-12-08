@@ -88,6 +88,10 @@ export class OpenWorldScene extends Phaser.Scene {
 
   private virtualDx = 0;
   private virtualDy = 0;
+  private lastHudSyncAt = 0;
+  private lastHudX = -9999;
+  private lastHudY = -9999;
+  private lastHudPrompt: string | null = null;
   private nearestTarget: InteractTarget | null = null;
   private unsubscribe: (() => void) | null = null;
   private lastFxSeq = 0;
@@ -198,9 +202,22 @@ export class OpenWorldScene extends Phaser.Scene {
       this.syncVisualStates();
     });
 
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    const cleanup = () => {
       this.unsubscribe?.();
-    });
+      this.unsubscribe = null;
+      this.resourceSprites.clear();
+      this.resourceAuras.clear();
+      this.shrineVisuals.clear();
+      this.goblinVisuals.clear();
+      this.monsterVisuals.clear();
+      this.quarryStones.length = 0;
+      this.pineLanterns.length = 0;
+      this.rotatingRings = [];
+      this.fireGlows = [];
+    };
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanup);
+    this.events.once(Phaser.Scenes.Events.DESTROY, cleanup);
 
     this.syncVisualStates();
     this.cfg.onReady?.();
@@ -1440,11 +1457,25 @@ export class OpenWorldScene extends Phaser.Scene {
       this.promptText.setVisible(false);
     }
 
-    this.cfg.engine.updateHeroPosition(
-      this.hero.x,
-      this.hero.y,
-      this.nearestTarget ? this.nearestTarget.label : null
+    const nextPrompt = this.nearestTarget ? this.nearestTarget.label : null;
+    const movedDist = Math.hypot(
+      this.hero.x - this.lastHudX,
+      this.hero.y - this.lastHudY
     );
+    if (
+      nextPrompt !== this.lastHudPrompt ||
+      (movedDist >= 14 && time - this.lastHudSyncAt >= 120)
+    ) {
+      this.lastHudSyncAt = time;
+      this.lastHudX = this.hero.x;
+      this.lastHudY = this.hero.y;
+      this.lastHudPrompt = nextPrompt;
+      this.cfg.engine.updateHeroPosition(
+        this.hero.x,
+        this.hero.y,
+        nextPrompt
+      );
+    }
 
     // Orbiting quest navigation arrow (guides to next Goblin Q1-Q9 or Boss Q10)
     const questTarget = this.cfg.engine.getState().questTarget;
