@@ -1387,20 +1387,48 @@ export class OpenWorldScene extends Phaser.Scene {
         if (dx < 0) this.hero.setFlipX(true);
         if (dx > 0) this.hero.setFlipX(false);
 
-        // Footstep dust puffs
+        // Running footstep dust puffs + class energy sparks
         this.dustCooldown -= delta;
         if (this.dustCooldown <= 0) {
-          this.dustCooldown = 140;
+          this.dustCooldown = 105;
+          const dirSign = this.hero.flipX ? 1 : -1;
           const dust = this.add
-            .circle(this.hero.x, this.hero.y + 24, 4, 0xe2e8f0, 0.5)
+            .circle(this.hero.x + dirSign * 10, this.hero.y + 24, 5, 0xe2e8f0, 0.58)
             .setDepth(this.hero.y - 3);
           this.tweens.add({
             targets: dust,
-            scale: 2.1,
+            x: dust.x + dirSign * 14,
+            y: dust.y - 4,
+            scale: 2.2,
             alpha: 0,
-            duration: 360,
+            duration: 320,
             onComplete: () => dust.destroy(),
           });
+
+          if (!this.reducedMotion) {
+            const accentColor = parseInt(
+              this.cfg.character.attackStyle.effectColorHex.replace("#", ""),
+              16
+            );
+            const spark = this.add
+              .circle(
+                this.hero.x + dirSign * 8,
+                this.hero.y + 20,
+                3,
+                Number.isNaN(accentColor) ? 0x38bdf8 : accentColor,
+                0.85
+              )
+              .setDepth(this.hero.y - 2);
+            this.tweens.add({
+              targets: spark,
+              x: spark.x + dirSign * 18,
+              y: spark.y - 10,
+              scale: 0.2,
+              alpha: 0,
+              duration: 280,
+              onComplete: () => spark.destroy(),
+            });
+          }
         }
       }
 
@@ -1410,30 +1438,46 @@ export class OpenWorldScene extends Phaser.Scene {
       if (this.spaceKey && Phaser.Input.Keyboard.JustDown(this.spaceKey)) this.triggerJump();
     }
 
-    // Hero walk vs idle pose & bobbing
+    // Hero running vs idle pose, stride bounce & forward lean
     if (moving !== this.isWalking) {
       this.isWalking = moving;
       this.hero.setTexture(
         `ow-hero-${this.cfg.character.slug}-${moving ? "walk" : "idle"}`
       );
     }
+    let runStrideLift = 0;
     if (moving) {
-      this.walkBobPhase += delta * 0.016;
-      this.hero.setDisplaySize(
-        68 + Math.sin(this.walkBobPhase) * 2.5,
-        68 - Math.sin(this.walkBobPhase) * 2.5
-      );
+      this.walkBobPhase += delta * 0.025;
+      if (!this.reducedMotion) {
+        runStrideLift = Math.abs(Math.sin(this.walkBobPhase)) * 9;
+        this.hero.setDisplaySize(
+          68 + Math.sin(this.walkBobPhase * 2) * 5.5,
+          68 - Math.sin(this.walkBobPhase * 2) * 5.5
+        );
+      } else {
+        this.hero.setDisplaySize(68, 68);
+      }
     } else {
-      const breath = Math.sin(time * 0.003) * 0.8;
+      const breath = this.reducedMotion ? 0 : Math.sin(time * 0.0035) * 1.4;
       this.hero.setDisplaySize(68 - breath * 0.4, 68 + breath);
     }
 
     this.jumpRemaining = Math.max(0, this.jumpRemaining - delta);
     const jumpHeight = Math.sin(Math.PI * this.jumpRemaining / 420) * 32;
-    this.hero.setOrigin(0.5, 0.5 + jumpHeight / this.hero.displayHeight);
-    this.heroShadow.setAlpha(1 - jumpHeight / 55);
-    this.hero.setAngle(moving ? Math.sin(this.walkBobPhase * 0.5) * 3 : 0);
-    this.heroShadow.setScale(moving ? 1 + Math.sin(this.walkBobPhase) * 0.08 : 1);
+    const totalLift = jumpHeight + (this.jumpRemaining > 0 ? 0 : runStrideLift);
+    this.hero.setOrigin(0.5, 0.5 + totalLift / this.hero.displayHeight);
+    this.heroShadow.setAlpha(1 - totalLift / 55);
+    const leanAngle = this.hero.flipX ? -7 : 7;
+    this.hero.setAngle(
+      moving && !this.reducedMotion
+        ? leanAngle + Math.sin(this.walkBobPhase) * 6
+        : 0
+    );
+    this.heroShadow.setScale(
+      moving && !this.reducedMotion
+        ? Math.max(0.72, 1 - runStrideLift * 0.024)
+        : 1
+    );
     this.heroAura.setAlpha(0.36 + Math.sin(time * 0.004) * 0.09);
     this.heroAura.setPosition(this.hero.x, this.hero.y + 20).setDepth(this.hero.y - 2);
     this.heroShadow.setPosition(this.hero.x, this.hero.y + 25).setDepth(this.hero.y - 1);

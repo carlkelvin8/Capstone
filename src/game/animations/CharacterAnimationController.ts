@@ -136,11 +136,11 @@ export class CharacterAnimationController {
       case "walk": {
         this.activeTween = this.scene.tweens.add({
           targets: this.sprite,
-          y: this.baseY - 5,
-          scaleY: this.baseScale * 1.06,
-          scaleX: this.baseScale * 0.96,
-          angle: 3.5 * direction,
-          duration: 165,
+          y: this.baseY - 9,
+          scaleY: this.baseScale * 1.09,
+          scaleX: this.baseScale * 0.93,
+          angle: 6 * direction,
+          duration: 145,
           yoyo: true,
           repeat: -1,
           ease: "Sine.InOut",
