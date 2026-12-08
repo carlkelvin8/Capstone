@@ -190,6 +190,7 @@ export class BossBattleScene extends Phaser.Scene {
       toY: this.bossSprite.y - 76,
       colorHex: this.cfg.character.attackStyle.effectColorHex,
       textureKey: `effect-char-${this.cfg.character.slug}`,
+      characterSlug: this.cfg.character.slug,
       label,
     });
 

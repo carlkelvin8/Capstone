@@ -12,6 +12,7 @@ export interface StrikeEffectPayload {
   toY: number;
   colorHex: string;
   textureKey?: string;
+  characterSlug?: string;
   label?: string;
 }
 
@@ -51,23 +52,41 @@ export class BattleEffectsController {
       payload.textureKey && this.scene.textures.exists(payload.textureKey)
     );
 
-    const orb: Phaser.GameObjects.Sprite | Phaser.GameObjects.Arc =
-      useSprite && payload.textureKey
-        ? this.scene.add.sprite(payload.fromX, payload.fromY, payload.textureKey).setScale(0.32)
-        : this.scene.add.circle(payload.fromX, payload.fromY, 10, color, 0.92);
+    let projectile: Phaser.GameObjects.GameObject;
+    if (payload.characterSlug === "archer") {
+      const arrow = this.scene.add.graphics().setPosition(payload.fromX, payload.fromY);
+      arrow.lineStyle(4, 0x4ade80, 1);
+      arrow.lineBetween(-18, 0, 18, 0);
+      arrow.fillStyle(0xbbf7d0, 1);
+      arrow.fillTriangle(18, -6, 30, 0, 18, 6);
+      projectile = arrow;
+    } else if (payload.characterSlug === "carl-manahan") {
+      const laser = this.scene.add
+        .rectangle(payload.fromX, payload.fromY, 44, 6, 0x38bdf8, 0.96)
+        .setStrokeStyle(2, 0xe0f2fe, 1);
+      projectile = laser;
+    } else if (useSprite && payload.textureKey) {
+      projectile = this.scene.add
+        .sprite(payload.fromX, payload.fromY, payload.textureKey)
+        .setScale(0.36);
+    } else {
+      projectile = this.scene.add
+        .circle(payload.fromX, payload.fromY, 10, color, 0.92);
+    }
 
-    orb.setDepth(25);
-    this.trackedObjects.add(orb);
+    (projectile as Phaser.GameObjects.Components.Depth & Phaser.GameObjects.GameObject).setDepth(25);
+    this.trackedObjects.add(projectile);
 
     this.scene.tweens.add({
-      targets: orb,
+      targets: projectile,
       x: payload.toX,
       y: payload.toY,
-      duration: 240,
+      angle: payload.characterSlug === "archer" || payload.characterSlug === "carl-manahan" ? 0 : 360,
+      duration: payload.characterSlug === "archer" || payload.characterSlug === "carl-manahan" ? 185 : 240,
       ease: "Cubic.Out",
       onComplete: () => {
-        this.trackedObjects.delete(orb);
-        if (orb.active) orb.destroy();
+        this.trackedObjects.delete(projectile);
+        if (projectile.active) projectile.destroy();
         if (this.destroyed) return;
         this.spawnImpactBurst(payload.toX, payload.toY, color, payload.textureKey);
         if (payload.label) {
