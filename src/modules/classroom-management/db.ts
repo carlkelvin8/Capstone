@@ -165,7 +165,8 @@ export async function listActiveStudentsForEnrollment(
       )
       .eq("role", "student")
       .eq("is_active", true)
-      .order("full_name", { ascending: true }),
+      .order("full_name", { ascending: true })
+      .limit(500),
     supabase
       .from("classroom_enrollments")
       .select("student_id")

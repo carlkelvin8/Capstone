@@ -61,24 +61,75 @@ export async function assertContentUnlocked(studentId: string, kind: "quest" | "
     if (result.data?.length && result.data.every(row => row.starts_at && Date.parse(row.starts_at) > Date.now()))
         throw new AppError("FORBIDDEN", "This class mission has not unlocked yet.");
 }
-export async function goalProgress(entry: ClassUpdate) {
-    if (entry.kind !== "goal" || !entry.classroom_id || !entry.starts_at || !entry.ends_at)
-        return 0;
+export async function batchGoalProgress(entries: ClassUpdate[]): Promise<number[]> {
+    const validGoals = entries.filter(
+        (e) => e.kind === "goal" && Boolean(e.classroom_id) && Boolean(e.starts_at) && Boolean(e.ends_at)
+    );
+    if (validGoals.length === 0) return entries.map(() => 0);
+
     const db = createSupabaseAdminClient();
-    const enrolled = await db.from("classroom_enrollments").select("student_id, enrolled_at").eq("classroom_id", entry.classroom_id);
+    const classroomIds = [...new Set(validGoals.map((e) => e.classroom_id!))];
+    const minStart = validGoals.reduce((min, e) => (e.starts_at! < min ? e.starts_at! : min), validGoals[0]!.starts_at!);
+    const maxEnd = validGoals.reduce((max, e) => (e.ends_at! > max ? e.ends_at! : max), validGoals[0]!.ends_at!);
+
+    const enrolled = await db
+        .from("classroom_enrollments")
+        .select("classroom_id, student_id, enrolled_at")
+        .in("classroom_id", classroomIds);
     if (enrolled.error)
         throw new Error("Unable to read goal roster.");
-    const rows = (enrolled.data ?? []) as Array<{
+    const enrollmentRows = (enrolled.data ?? []) as Array<{
+        classroom_id: string;
         student_id: string;
         enrolled_at: string;
     }>;
-    if (!rows.length)
-        return 0;
-    const earned = await db.from("student_xp_ledger").select("student_id, xp_delta, created_at").in("student_id", rows.map(e => e.student_id)).gte("created_at", entry.starts_at).lt("created_at", entry.ends_at);
+    if (!enrollmentRows.length) return entries.map(() => 0);
+
+    const studentIds = [...new Set(enrollmentRows.map((r) => r.student_id))];
+    const earned = await db
+        .from("student_xp_ledger")
+        .select("student_id, xp_delta, created_at")
+        .in("student_id", studentIds)
+        .gte("created_at", minStart)
+        .lt("created_at", maxEnd);
     if (earned.error)
         throw new Error("Unable to read class XP.");
-    const joined = new Map(rows.map(r => [r.student_id, Date.parse(r.enrolled_at)]));
-    return (earned.data ?? []).reduce((sum, row) => sum + (Date.parse(row.created_at) >= (joined.get(row.student_id) ?? Infinity) ? Math.max(0, row.xp_delta) : 0), 0);
+
+    const enrolledByClass = new Map<string, Map<string, number>>();
+    for (const r of enrollmentRows) {
+        let map = enrolledByClass.get(r.classroom_id);
+        if (!map) {
+            map = new Map<string, number>();
+            enrolledByClass.set(r.classroom_id, map);
+        }
+        map.set(r.student_id, Date.parse(r.enrolled_at));
+    }
+
+    const ledgerRows = (earned.data ?? []) as Array<{
+        student_id: string;
+        xp_delta: number;
+        created_at: string;
+    }>;
+
+    return entries.map((entry) => {
+        if (entry.kind !== "goal" || !entry.classroom_id || !entry.starts_at || !entry.ends_at)
+            return 0;
+        const joined = enrolledByClass.get(entry.classroom_id);
+        if (!joined || joined.size === 0) return 0;
+        const startMs = Date.parse(entry.starts_at);
+        const endMs = Date.parse(entry.ends_at);
+        return ledgerRows.reduce((sum, row) => {
+            const joinedAt = joined.get(row.student_id);
+            if (joinedAt === undefined) return sum;
+            const createdMs = Date.parse(row.created_at);
+            if (createdMs < startMs || createdMs >= endMs || createdMs < joinedAt) return sum;
+            return sum + Math.max(0, row.xp_delta);
+        }, 0);
+    });
+}
+export async function goalProgress(entry: ClassUpdate) {
+    const [total] = await batchGoalProgress([entry]);
+    return total ?? 0;
 }
 export async function getSchoolFeed(actorId: string, role: UserRole) {
     const db = await createSupabaseServerClient();
