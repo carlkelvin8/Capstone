@@ -20,6 +20,7 @@ export class GameStateManager {
   private inFlight: Promise<void> | null = null;
   private nextCheckpointAt = 0;
   private needsSync = false;
+  private accessDenied = false;
 
   constructor(private readonly worldId: string, playerId: string, spawn: SavedPlayerState) {
     this.storageKey = `questlearn_world_state_${playerId}_${worldId}`;
@@ -48,6 +49,7 @@ export class GameStateManager {
           }
         }
       } else if (response.status === 401 || response.status === 403) {
+        this.accessDenied = true;
         return null;
       }
     } catch {
@@ -64,6 +66,7 @@ export class GameStateManager {
   }
 
   checkpoint(state: SavedPlayerState): void {
+    if (this.accessDenied) return;
     this.updateLatest(state);
     if (this.inFlight || Date.now() < this.nextCheckpointAt) return;
     const distance = Math.hypot(this.latest.playerX - this.baseline.playerX, this.latest.playerY - this.baseline.playerY);
@@ -73,13 +76,15 @@ export class GameStateManager {
   }
 
   async flush(state: SavedPlayerState): Promise<void> {
+    if (this.accessDenied) return;
     this.updateLatest(state);
     if (!this.needsSync && sameState(this.latest, this.baseline) && !this.inFlight) return;
     this.store(this.latest);
     const requested = this.latest;
     const pending = this.inFlight;
     if (pending) await pending;
-    if (requested !== this.latest || this.inFlight || (!this.needsSync && sameState(requested, this.baseline))) return;
+    if (this.accessDenied || requested !== this.latest || this.inFlight
+      || (!this.needsSync && sameState(requested, this.baseline))) return;
     await this.send(requested);
   }
 
@@ -127,7 +132,9 @@ export class GameStateManager {
         keepalive: true,
         signal: AbortSignal.timeout(8_000),
       });
-      if (response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        this.accessDenied = true;
+      } else if (response.ok) {
         this.baseline = state;
         this.needsSync = false;
       }
