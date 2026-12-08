@@ -386,6 +386,18 @@
   animation: rpg-fx-rune-spin 820ms ease-out forwards;
 }
 
+.rpg-fx-arcane-ring.is-outer {
+  width: 245px;
+  height: 245px;
+  border-style: solid;
+  border-color: #c084fc88;
+  animation: rpg-fx-rune-spin 820ms ease-out 110ms reverse forwards;
+}
+
+.rpg-fx-projectile.is-second {
+  animation-delay: 260ms;
+}
+
 .rpg-fx-projectile {
   position: absolute;
   width: 96px;

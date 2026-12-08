@@ -143,7 +143,9 @@ function SkillEffectOverlay({
   if (slug === "mage") {
     return (
       <>
+        <span className="rpg-fx-ml-shockwave" />
         <span className="rpg-fx-arcane-ring" />
+        <span className="rpg-fx-arcane-ring is-outer" />
         <Image
           src={effectTexturePath}
           alt=""
@@ -152,6 +154,14 @@ function SkillEffectOverlay({
           unoptimized
           className="rpg-fx-projectile"
         />
+        <Image
+          src={effectTexturePath}
+          alt=""
+          width={72}
+          height={72}
+          unoptimized
+          className="rpg-fx-projectile is-second"
+        />
       </>
     );
   }
@@ -159,27 +169,37 @@ function SkillEffectOverlay({
   if (slug === "archer") {
     return (
       <>
-        <svg
-          className="rpg-fx-arrow-bolt"
-          viewBox="0 0 160 44"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M10 22H132M116 8L146 22L116 36"
-            stroke="#4ADE80"
-            strokeWidth="4.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M28 14L52 22L28 30"
-            stroke="#BBF7D0"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <span className="rpg-fx-ml-shockwave" />
+        {[-18, 0, 18].map((offsetY, idx) => (
+          <svg
+            key={offsetY}
+            className="rpg-fx-arrow-bolt"
+            style={
+              {
+                marginTop: `${offsetY}px`,
+                animationDelay: `${100 + idx * 85}ms`,
+              } as CSSProperties
+            }
+            viewBox="0 0 160 44"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M10 22H132M116 8L146 22L116 36"
+              stroke="#4ADE80"
+              strokeWidth="4.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M28 14L52 22L28 30"
+              stroke="#BBF7D0"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        ))}
         <Image
           src={effectTexturePath}
           alt=""
@@ -195,6 +215,7 @@ function SkillEffectOverlay({
   if (slug === "healer") {
     return (
       <>
+        <span className="rpg-fx-ml-shockwave" />
         <span className="rpg-fx-light-pillar" />
         {[-52, -24, 18, 48].map((offsetX, idx) => (
           <span
@@ -221,6 +242,7 @@ function SkillEffectOverlay({
   if (slug === "scholar") {
     return (
       <>
+        <span className="rpg-fx-ml-shockwave" />
         <span
           className="rpg-fx-knowledge-ring"
           style={{ borderColor: effectColorHex }}
@@ -240,6 +262,7 @@ function SkillEffectOverlay({
 
   return (
     <>
+      <span className="rpg-fx-ml-shockwave" />
       <svg
         className="rpg-fx-drone"
         style={{ "--dx": "72px", "--dy": "-64px" } as React.CSSProperties}
@@ -266,7 +289,11 @@ function SkillEffectOverlay({
       />
       <span
         className="rpg-fx-drone-laser"
-        style={{ "--ly": "-14px", animationDelay: "300ms" } as React.CSSProperties}
+        style={{ "--ly": "-14px", animationDelay: "260ms" } as React.CSSProperties}
+      />
+      <span
+        className="rpg-fx-drone-laser"
+        style={{ "--ly": "14px", animationDelay: "360ms" } as React.CSSProperties}
       />
     </>
   );
