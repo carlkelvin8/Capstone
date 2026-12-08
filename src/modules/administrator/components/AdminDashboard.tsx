@@ -77,8 +77,8 @@ export function AdminDashboard({
           hint="Live learning units"
           icon={<BookOpenCheck className="h-5 w-5" />}
           tone="violet"
-          href={ADMIN_ROUTES.academics}
-          hrefLabel="View curriculum"
+          href="/admin/content"
+          hrefLabel="View content"
         />
       </div>
 

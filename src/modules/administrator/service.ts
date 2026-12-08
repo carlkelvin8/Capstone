@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { isSupabaseConfigured } from "@/shared/config/env";
 import { AppError } from "@/shared/errors/app-error";
 import type { ProfileRow, UserRole } from "@/shared/supabase/types";
@@ -64,6 +65,9 @@ export async function getAdminUserDetail(
   userId: string
 ): Promise<{ user: ProfileRow; auditHistory: SecurityAuditLogRecord[] }> {
   assertAdminAccess(actorRole);
+  if (!z.string().uuid().safeParse(userId).success) {
+    throw new AppError("NOT_FOUND", "User account not found.");
+  }
   if (!isSupabaseConfigured()) {
     throw new AppError(
       "CONFIGURATION_ERROR",
@@ -93,6 +97,7 @@ export async function getAcademicOverviewSummary(
       subjectsCount: 0,
       activeClassroomsCount: 0,
       gameMapsCount: 0,
+      bossesCount: 0,
     };
   }
   return fetchAcademicOverviewCounts();

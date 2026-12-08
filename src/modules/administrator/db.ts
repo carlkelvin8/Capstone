@@ -39,6 +39,7 @@ export interface AcademicOverviewCounts {
   subjectsCount: number;
   activeClassroomsCount: number;
   gameMapsCount: number;
+  bossesCount: number;
 }
 
 export function emptyAdminOverviewStats(): AdminOverviewStats {
@@ -67,7 +68,9 @@ export async function fetchAdminOverviewStats(): Promise<AdminOverviewStats> {
     teachersRes,
     adminsRes,
     classroomsRes,
-    contentRes,
+    publishedContentRes,
+    draftContentRes,
+    archivedContentRes,
     activityRes,
   ] = await Promise.all([
     supabase
@@ -86,7 +89,18 @@ export async function fetchAdminOverviewStats(): Promise<AdminOverviewStats> {
       .from("classrooms")
       .select("id", { count: "exact", head: true })
       .eq("is_archived", false),
-    supabase.from("learning_modules").select("id, status"),
+    supabase
+      .from("learning_modules")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "published"),
+    supabase
+      .from("learning_modules")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "draft"),
+    supabase
+      .from("learning_modules")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "archived"),
     supabase
       .from("security_audit_logs")
       .select("id, actor_id, action, resource_type, resource_id, metadata, created_at")
@@ -99,22 +113,17 @@ export async function fetchAdminOverviewStats(): Promise<AdminOverviewStats> {
     teachersRes.error ||
     adminsRes.error ||
     classroomsRes.error ||
-    contentRes.error ||
+    publishedContentRes.error ||
+    draftContentRes.error ||
+    archivedContentRes.error ||
     activityRes.error
   ) {
     throw new AppError("DATABASE_ERROR", "Failed to load platform statistics.");
   }
 
-  const modules = (contentRes.data ?? []) as Array<{ id: string; status: string }>;
-  const statusCounts = new Map<string, number>();
-  for (const m of modules) {
-    statusCounts.set(m.status, (statusCounts.get(m.status) ?? 0) + 1);
-  }
-  const statusLabels: Array<[string, string]> = [
-    ["published", "Published"],
-    ["draft", "Draft"],
-    ["archived", "Archived"],
-  ];
+  const publishedCount = publishedContentRes.count ?? 0;
+  const draftCount = draftContentRes.count ?? 0;
+  const archivedCount = archivedContentRes.count ?? 0;
 
   const logs = (activityRes.data ?? []) as SecurityAuditLogRecord[];
   const totalStudents = studentsRes.count ?? 0;
@@ -126,17 +135,18 @@ export async function fetchAdminOverviewStats(): Promise<AdminOverviewStats> {
     totalTeachers,
     totalAdmins,
     activeClassrooms: classroomsRes.count ?? 0,
-    publishedContentCount: statusCounts.get("published") ?? 0,
+    publishedContentCount: publishedCount,
     recentActivity: logs,
     usersByRole: [
       { label: "Students", value: totalStudents },
       { label: "Teachers", value: totalTeachers },
       { label: "Admins", value: totalAdmins },
     ],
-    contentByStatus: statusLabels.map(([key, label]) => ({
-      label,
-      value: statusCounts.get(key) ?? 0,
-    })),
+    contentByStatus: [
+      { label: "Published", value: publishedCount },
+      { label: "Draft", value: draftCount },
+      { label: "Archived", value: archivedCount },
+    ],
     activityTrend: buildDailyTrend(
       logs.map((l) => ({ occurredAt: l.created_at })),
       new Date()
@@ -210,9 +220,15 @@ export async function fetchAdminUserById(
   return data as ProfileRow | null;
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export async function fetchUserAuditHistory(
   userId: string
 ): Promise<SecurityAuditLogRecord[]> {
+  if (!UUID_REGEX.test(userId)) {
+    return [];
+  }
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("security_audit_logs")
@@ -274,7 +290,7 @@ export async function setAdminUserActiveStatus(
 
 export async function fetchAcademicOverviewCounts(): Promise<AcademicOverviewCounts> {
   const supabase = await createSupabaseServerClient();
-  const [gradesRes, subjectsRes, classroomsRes, mapsRes] = await Promise.all([
+  const [gradesRes, subjectsRes, classroomsRes, mapsRes, bossesRes] = await Promise.all([
     supabase.from("grade_levels").select("id", { count: "exact", head: true }),
     supabase.from("subjects").select("id", { count: "exact", head: true }),
     supabase
@@ -282,13 +298,15 @@ export async function fetchAcademicOverviewCounts(): Promise<AcademicOverviewCou
       .select("id", { count: "exact", head: true })
       .eq("is_archived", false),
     supabase.from("game_maps").select("id", { count: "exact", head: true }),
+    supabase.from("boss_characters").select("id", { count: "exact", head: true }),
   ]);
 
   if (
     gradesRes.error ||
     subjectsRes.error ||
     classroomsRes.error ||
-    mapsRes.error
+    mapsRes.error ||
+    bossesRes.error
   ) {
     throw new AppError("DATABASE_ERROR", "Failed to load academic summary.");
   }
@@ -298,6 +316,7 @@ export async function fetchAcademicOverviewCounts(): Promise<AcademicOverviewCou
     subjectsCount: subjectsRes.count ?? 0,
     activeClassroomsCount: classroomsRes.count ?? 0,
     gameMapsCount: mapsRes.count ?? 0,
+    bossesCount: bossesRes.count ?? 0,
   };
 }
 
