@@ -1,4 +1,5 @@
 import { getCurrentSession } from "@/modules/authentication/auth";
+import { isSqliteMode } from "@/shared/config/env";
 import { createSupabaseAdminClient } from "@/shared/supabase/admin";
 import { createSupabaseServerClient } from "@/shared/supabase/server";
 
@@ -17,10 +18,15 @@ export async function GET(_request: Request, { params }: RouteProps): Promise<Re
     return Response.json({ error: "Export not found." }, { status: 404 });
   }
 
+  if (isSqliteMode()) {
+    return Response.json({ error: "Export not found." }, { status: 404 });
+  }
+
   const userDb = await createSupabaseServerClient();
   const { data: job, error: jobError } = await userDb.from("attendance_export_jobs")
     .select("status, from_date, to_date, chunk_count, expires_at")
     .eq("id", jobId)
+    .eq("teacher_id", session.userId)
     .maybeSingle();
   if (jobError || !job) return Response.json({ error: "Export not found." }, { status: 404 });
   if (job.status !== "completed" || !job.expires_at || new Date(job.expires_at).getTime() <= Date.now()) {

@@ -40,7 +40,14 @@ export async function getTeacherAttendance(
   records: AttendanceRecord[];
   corrections: AttendanceCorrection[];
 }> {
-  const date = attendanceDateSchema.parse(rawDate);
+  const parsedDate = attendanceDateSchema.safeParse(rawDate);
+  if (!parsedDate.success) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      parsedDate.error.issues[0]?.message ?? "Invalid attendance date."
+    );
+  }
+  const date = parsedDate.data;
   const classroom = await fetchTeacherClassroomById(classroomId);
   if (!classroom) throw new AppError("NOT_FOUND", "Classroom not found.");
   assertTeacherOwnsClassroom(actorId, classroom.teacher_id, actorRole);
